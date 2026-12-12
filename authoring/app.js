@@ -18,7 +18,7 @@ document.addEventListener('keydown',e=>{
 if(!id){
  all('.filters button').forEach(b=>b.onclick=()=>{
   all('.filters button').forEach(el=>el.setAttribute('aria-pressed',el===b));
-  all('.row').forEach(a=>a.hidden=b.dataset.g!=='all'&&b.dataset.g!==a.dataset.g);
+  all('.row,.part').forEach(a=>a.hidden=b.dataset.g!=='all'&&b.dataset.g!==a.dataset.g);
   $('.tabs sup').textContent=all('.row:not([hidden])').length;
  });
  try{const c=book[Number(localStorage.dfLast)-1];if(c){$('#start span').textContent='继续阅读 · '+c.no;$('#start').href=c.url}}catch{}

@@ -181,5 +181,11 @@
     "            \"messages\": [ToolMessage(\"Successfully presented files\", tool_call_id=tool_call_id)],",
     "        },",
     "    )"
+  ],
+  "E:2133-2136": [
+    "                    if result.cancel_event.is_set():",
+    "                        logger.info(f\"[trace={self.trace_id}] Subagent {self.config.name} cancelled by parent\")",
+    "                        cancelled_during_stream = True",
+    "                        break"
   ]
 }

@@ -21,23 +21,32 @@ def icon(name):
  return f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d[name]}"/></svg>'
 raw=Path('book.txt').read_text().split('@')[1:]
 ch=[]
-group=['主循环','子智能体','沙箱与交付']
+group=['主循环','多 Agent 协作','沙箱与交付']
+topics=['Agent-Loop','Subagent','Agent Sandbox']
+routes=['一条提示词如何触发模型和工具调用，最终把结果送回前端？','主 Agent 如何分派任务、隔离上下文、控制并发并验收结果？','Agent 写出的文件保存在哪里，用户又如何拿到它？']
+short=[]
 for i,v in enumerate(raw,1):
  lines=v.strip().splitlines()
- slug,title,desc,*steps=lines[0].split('|')
+ slug,title,desc,*steps,label=lines[0].split('|')
+ assert len(steps)==3
+ short.append(label)
  ch.append(dict(no=f'{i:02}',url=f'{i:02}-{slug}.html',title=title,desc=desc,steps=steps,lines=lines[1:],g=0 if i<=8 else 1 if i<=13 else 2))
 def head(title,desc,n=0):
- return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><script>try{{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}}catch{{}}</script><script src="read.js" defer></script></head>
+ share='article' if n else 'website'
+ return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:type" content="{share}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:site_name" content="DeerFlow 源码精读"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><script>try{{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}}catch{{}}</script><script src="read.js" defer></script></head>
 <body data-chapter="{n}"><header><div class="container bar"><a class="brand" href="index.html"><img src="mark.svg" width="32" height="36" alt="">源码手记</a><span class="barline"></span><a class="series" href="index.html">DeerFlow</a><nav><button id="search">{icon('search')}<span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题">{icon('moon')}{icon('sun')}</button><a class="git" aria-label="本站 GitHub 仓库" href="{repo}" target="_blank" rel="noopener">{icon('git')}<span>GitHub</span></a></nav></div><div id="progress"></div></header>'''
 def foot():
- return f'''<footer class="container"><span>DeerFlow 源码精读 · 非官方学习笔记 · 订单数据为示例</span><span><a href="{base}/tree/{sha}">源码 {sha[:7]}</a>　<a href="DEERFLOW-LICENSE.txt">MIT 许可</a>　<a href="https://namiai.tech/deepseek-harness/">编排灵感 ↗</a></span></footer>
+ return f'''<footer class="container"><span>DeerFlow 源码精读 · 非官方学习笔记 · 订单数据为示例</span><span><a href="{base}/tree/{sha}">源码 {sha[:7]}</a>　<a href="DEERFLOW-LICENSE.txt">MIT 许可</a>　<a href="https://namiai.tech/deepseek-harness/">参考系列 · DeepSeek Harness（DSH）↗</a></span></footer>
 <dialog aria-label="搜索章节"><div class="query">{icon('search')}<input id="q" type="search" aria-label="关键词" placeholder="搜索标题、函数或关键词…" autocomplete="off"><button id="close" aria-label="关闭">{icon('x')}</button></div><div id="hits"></div></dialog></body></html>'''
 def listing():
  r=''
  for a in ch:
-  r+=f'''<a class="row" data-g="{a['g']}" href="{a['url']}"><span class="num">{a['no']}</span><div><h3>{a['title']}</h3><p>{a['desc']}</p></div><span class="category">{group[a['g']]}</span>{icon('go')}</a>'''
+  k=a['g']
+  if a['no'] in ('01','09','14'):
+   r+=f'<div class="part" data-g="{k}"><h3>{topics[k]} <span>· {group[k]}</span></h3><p>{routes[k]}</p></div>'
+  r+=f'''<a class="row" data-g="{a['g']}" href="{a['url']}"><span class="num">{a['no']}</span><div><h4>{e(a['title'])}</h4><p>{e(a['desc'])}</p></div>{icon('go')}</a>'''
  return r
-intro='从上传订单表到下载分析报告，沿着一次请求，读懂 DeerFlow 的主循环、子智能体与沙箱。'
+intro='沿着一条提示词读源码。先看 Agent 主循环，再拆解多 Agent 协作、沙箱隔离与文件交付。'
 a=head('DeerFlow 源码精读 · 源码手记',intro)+f'''
 <main class="container"><section class="hero"><div class="copy">
 <a class="over" href="{base}/tree/{sha}" target="_blank" rel="noopener"><i></i> BYTEDANCE / DEER-FLOW {icon('up')}</a>
@@ -69,13 +78,14 @@ def side(i):
   for j,c in enumerate(ch):
    if k==c['g']:
     active='aria-current="page"' if j==i else ''
-    s+=f'<a {active} href="{c["url"]}"><small>{c["no"]}</small>{short[j]}</a>'
+    s+=f'<a {active} title="{e(c["title"])}" href="{c["url"]}"><small>{c["no"]}</small>{short[j]}</a>'
  return s
-short='发送一条消息|请求重试与幂等|主智能体装配|技能激活|记忆与上下文|澄清与暂停|事件流与断线|运行如何收尾|任务委派|父对话快照|并发与总额|超时与取消|结果验收|线程工作区|文件交付'.split('|')
+
 def calc():
  return '<section class="calc"><b>委派额度计算器</b>'+''.join(f'<label>{t}<input type="range" value="{v}" min="{m}" max="{mx}"><output>{v}</output></label>' for t,v,m,mx in [('本次提议',4,1,10),('有效并发',3,1,10),('运行总额',6,1,12),('已用次数',5,0,6)])+'<div aria-live="polite" id="result"></div></section>'
 for i,c in enumerate(ch):
- s=head(c['no']+' · '+c['title']+' | DeerFlow 源码精读',c['desc'],i+1)+f'''<main class="container reader"><aside>{side(i)}</aside><article><div class="crumb"><a href="index.html#catalog">DeerFlow 源码精读</a>　/　{group[c["g"]]}　/　{c["no"]}</div><h1>{c['title']}</h1><p class="lead">{fmt(c["lines"][0])}</p><div class="steps">'''+icon('go').join(f'<span>{a}</span>' for a in c['steps'])+'</div>'
+ page_title=c['title']+('' if 'DeerFlow' in c['title'] else ' | DeerFlow 源码精读')
+ s=head(page_title,c['desc'],i+1)+f'''<main class="container reader"><aside>{side(i)}</aside><article><div class="crumb"><a href="index.html#catalog">DeerFlow 源码精读</a>　/　{topics[c["g"]]}　/　{c["no"]}</div><h1>{e(c['title'])}</h1><p class="lead">{fmt(c["lines"][0])}</p><div class="steps">'''+icon('go').join(f'<span>{a}</span>' for a in c['steps'])+'</div>'
  tbl=False
  for line in c['lines'][1:]:
   if not line:continue
@@ -98,7 +108,7 @@ for i,c in enumerate(ch):
  else:s+='<a href="index.html">目录</a>'
  s+=f'<a href="{ch[i+1]["url"] if i<14 else "index.html#catalog"}">{short[i+1] if i<14 else "回到目录"} {icon("go")}</a></div></article></main>'+foot()
  (out/c['url']).write_text(s)
-index=[dict(no=c['no'],url=c['url'],title=c['title'],desc=c['desc'],words=group[c['g']]+' '+short[i]+' '+' '.join(c['lines'])) for i,c in enumerate(ch)]
+index=[dict(no=c['no'],url=c['url'],title=c['title'],desc=c['desc'],words=topics[c['g']]+' '+group[c['g']]+' '+short[i]+' '+' '.join(c['lines'])) for i,c in enumerate(ch)]
 (out/'read.js').write_text('const book='+json.dumps(index,ensure_ascii=False)+';\n'+Path('app.js').read_text())
 (out/'README.md').write_text(f'''# DeerFlow 源码精读
 
@@ -110,7 +120,7 @@ index=[dict(no=c['no'],url=c['url'],title=c['title'],desc=c['desc'],words=group[
 
 直接打开 index.html 即可离线阅读。站内搜索在浏览器本地执行，阅读位置和主题保存在本地。GitHub Pages 使用 main 分支根目录。
 
-'''+''.join(f'- [{a["no"]} {a["title"]}]({a["url"]})\n' for a in ch))
+'''+''.join((f'\n## {topics[a["g"]]} · {group[a["g"]]}\n\n' if a['no'] in ('01','09','14') else '')+f'- [{a["no"]} {a["title"]}]({a["url"]})\n  {a["desc"]}\n' for a in ch))
 (out/'.nojekyll').touch()
 
 cache.write_text(json.dumps(excerpts,indent=2,ensure_ascii=False)+'\n')
@@ -120,5 +130,5 @@ with (out/'README.md').open('a') as readme:
 
 在 `authoring/book.txt` 编辑正文，运行 `python3 authoring/build.py` 重新生成 HTML 和站内搜索。样式在根目录的 `style.css`。脚本使用 Python 3.10+ 标准库，现有摘录可离线构建。
 
-每章以 `@` 开始，字段用竖线分隔。小标题用 `#`，源码跳转用 `>`，行内源码块用 `!`，表格行用 `=`，自测用 `?`。如需增加新摘录，设置环境变量 `DEERFLOW_SRC` 指向与 `authoring/sha` 对应的 DeerFlow 源码绝对路径，文件缩写见构建脚本的 paths 映射。
+每章以 `@` 开始，依次填写网址短名、标题、导读、三个步骤及侧栏短标题，字段用竖线分隔。小标题用 `#`，源码跳转用 `>`，行内源码块用 `!`，表格行用 `=`，自测用 `?`。如需增加新摘录，设置环境变量 `DEERFLOW_SRC` 指向与 `authoring/sha` 对应的 DeerFlow 源码绝对路径，文件缩写见构建脚本的 paths 映射。
 ''')
