@@ -23,3 +23,9 @@
 - [13 子任务说“完成了”，主智能体凭什么相信？](13-verify.html)
 - [14 同一条虚拟路径，为什么能指向不同的文件？](14-workspace.html)
 - [15 文件写好了，为什么页面里还看不到？](15-delivery.html)
+
+## 维护文章
+
+在 `authoring/book.txt` 编辑正文，运行 `python3 authoring/build.py` 重新生成 HTML 和站内搜索。样式在根目录的 `style.css`。脚本使用 Python 3.10+ 标准库，现有摘录可离线构建。
+
+每章以 `@` 开始，字段用竖线分隔。小标题用 `#`，源码跳转用 `>`，行内源码块用 `!`，表格行用 `=`，自测用 `?`。如需增加新摘录，设置环境变量 `DEERFLOW_SRC` 指向与 `authoring/sha` 对应的 DeerFlow 源码绝对路径，文件缩写见构建脚本的 paths 映射。
