@@ -14,13 +14,17 @@ def load_brief(path="brief.json"):
 def evidence(b):
     keys = ("topic", "audience", "scene", "angle", "cta", "note",
             "source_a", "source_b", "label")
+    if not isinstance(b, dict):
+        raise ValueError("简报必须是 JSON 对象")
+    if "claim" not in b:
+        keys += ("item", "unit", "destination")
     if any(not isinstance(b.get(k), str) or not b[k].strip() for k in keys):
         raise ValueError("缺少必填素材字段")
     if "claim" in b:
         if not isinstance(b["claim"], str) or not b["claim"].strip():
             raise ValueError("缺少可核对的主张")
         return {"A": b["claim"], "B": b["note"]}
-    n, m = b["arrived"], b["taken"]
+    n, m = b.get("arrived"), b.get("taken")
     if type(n) is not int or type(m) is not int or not 0 <= m <= n:
         raise ValueError("清点表数量不成立")
     return {
@@ -53,7 +57,7 @@ def compose(b, role):
 
 def audit(b, draft):
     facts = evidence(b)
-    if set(draft) != {"title", "article", "post", "shots"}:
+    if not isinstance(draft, dict) or set(draft) != {"title", "article", "post", "shots"}:
         raise ValueError("稿件字段不匹配")
     def text(value):
         if not isinstance(value, str) or not value.strip():
@@ -65,6 +69,8 @@ def audit(b, draft):
     shots = draft["shots"]
     if not isinstance(shots, list) or len(shots) != 3:
         raise ValueError("需要三个镜头")
+    if any(not isinstance(s, dict) or set(s) != {"visual", "voice"} for s in shots):
+        raise ValueError("每个镜头都需要画面和口播")
     voice = "\n".join(text(s["voice"]) for s in shots)
     visuals = "\n".join(text(s["visual"]) for s in shots)
     for section in (text(draft["article"]), text(draft["post"]), voice):

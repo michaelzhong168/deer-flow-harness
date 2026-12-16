@@ -9,3 +9,14 @@ if(!id){
  }
  all('.seg button').forEach((b,i)=>b.onclick=()=>{tab=i;show()});$('#choose').onchange=show;show();
 }
+if($('.lab')){
+ const roles={writer:'writing',director:'direction'},buttons=all('.branches button');
+ function refresh(){
+  const done=buttons.filter(b=>b.disabled).map(b=>roles[b.dataset.role]);
+  const wait=buttons.filter(b=>!b.disabled).map(b=>b.dataset.role);
+  $('.lab output').textContent='已返回字段　'+(done.join(' + ')||'无')+'\ncombine　'+(wait.length?'还需等待 '+wait.join('、'):'稿件到齐，执行一次 audit()');
+ }
+ buttons.forEach(b=>b.onclick=()=>{b.disabled=true;refresh()});
+ $('.reset').onclick=()=>{buttons.forEach(b=>b.disabled=false);refresh()};
+ refresh();
+}

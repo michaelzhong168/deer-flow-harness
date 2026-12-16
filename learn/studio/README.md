@@ -1,24 +1,35 @@
-# AI 自媒体内容工作室 · DeerFlow v2.2.0
+# 基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室
 
-本应用用真实 DeerFlowClient、Skill、task、工作区和检查点组织两名作者。默认由 scripted.py 模拟模型决策，模板稿只用来验证工作流。样本为虚构。使用 macOS、Linux 或 WSL，在本目录内执行。
+[八节课](https://michaelzhong168.github.io/deer-flow-harness/learn/) · [参考架构 DeerFlow](https://github.com/bytedance/deer-flow)
+
+在 Python 3.12 下运行，不用安装 DeerFlow。两个 LangChain Agent 各自通过 read_brief 工具读取本次选题。LangGraph 负责并行调度、合稿、审稿暂停与恢复。默认用本地模型替身和模板演练，两份简报都是虚构素材。
+
+## 本地运行
+
+解压后在 studio 目录中运行。以下为 macOS / Linux 命令，Windows 可用 `py -3.12 -m venv .venv` 和 PowerShell 的 `.venv\Scripts\Activate.ps1` 完成前两步。
 
 ```sh
-git clone --depth 1 --branch v2.2.0 https://github.com/bytedance/deer-flow.git ../deer-flow
-uv sync --project ../deer-flow/backend --python 3.12 --frozen --no-dev
-source ../deer-flow/backend/.venv/bin/activate
-python studio.py
-python studio.py launch.json
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python -m unittest -v
+python studio.py start
+python studio.py start launch.json
 ```
 
-若已有同版本环境，直接激活后执行最后三行。联网模型路径可选，复制 live.example.yaml 为 live.yaml，配置 LAB_BASE_URL、LAB_MODEL、LAB_API_KEY，运行 python studio.py --live。需要支持工具调用的兼容端点。真实服务会接收提示词和素材，可能收费，仅使用可分享内容。严格验收可能拒绝没按规则交付的模型输出。仅在可信的本机教学环境使用，LocalSandboxProvider 不提供容器隔离。
+每次 start 生成新的任务 ID，打印待审目录与可直接复制的命令。保留 runs/studio.sqlite 和整个任务目录，后续命令在同一目录中执行。一次只让一名编辑操作同一任务。
 
-[应用教程](https://michaelzhong168.github.io/deer-flow-harness/learn/)
+1. 用 `python studio.py status 任务ID` 查询。打开待审目录，对照 input.json、draft.json、article.md、post.md、script.md 和 cover.html 核查。脚本时长为排版预估。
+2. 如需改稿，复制当前 draft.json 为工作目录下的 edited.json，修改副本，运行 `python studio.py revise 任务ID edited.json`。新版本重新等待审稿，不重新生成两份稿件。原件要保留。
+3. 阅读新版本后，运行 `python studio.py approve 任务ID 确认码`。检查点、文件摘要和确认码一致才会归档。ZIP 内的待审标记保留原样，REVIEW.txt 记录复核。此项目不发布内容，也不做身份认证。只在本机使用可信数据库和素材。
 
-## 复核与归档
+## 可选的模型实验
 
-将下方的 D 换成程序打印的待审目录。初稿需由人核对来源、数字、推断与表达。检查器只核对字段、原句标记和部分数字，无法验证语义真伪。
+在本地环境设置 STUDIO_BASE_URL、STUDIO_MODEL、STUDIO_API_KEY，指向你有权使用且支持工具调用和普通文本 JSON 输出的 OpenAI 兼容聊天服务。然后运行 `python studio.py start launch.json --live`。这会把简报发送给该服务，可能计费。不要使用未获授权的素材或提交密钥。默认模式无须这些变量。模型若漏调工具、交错字段或改动原句，程序会停止。修正配置或素材后重新 start。
 
-1. 运行 `python3 review.py D`，阅读三份文字稿，再打开 D 下的 cover.html。
-2. 如需修改，复制 D/draft.json 为 D/edited.json，改后执行 `python3 review.py D --revise runs/v2`，再对 runs/v2 复核。原稿保留。
-3. 确认后运行 `python3 review.py D --approve 确认码`。输出 reviewed-*.zip，包含简报、结构化稿、文章、短帖、口播脚本、HTML 封面排版和复核标记。稿件保留待审水印，本地归档不等于对外发布。不要直接公开含原始简报的 ZIP。确认码是内容指纹，不是身份认证。
+## 阅读顺序
+
+- desk.py 负责把原始记录变成可核对的证据、校验稿件和渲染。
+- agents.py 负责工具、两类模型与两个角色的交稿格式。
+- workflow.py 定义所有节点和边，studio.py 使用 SQLite 保存进度并处理命令。
+- review.py 管理待审文件、摘要与归档。test_desk.py 和 test_studio.py 覆盖离线运行与跨进程审稿。

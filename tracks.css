@@ -19,3 +19,13 @@
 @media(max-width:1000px){.actions{gap:12px}}
 @media(max-width:760px){.poster{width:100%;margin:25px auto 0;transform:none}.hero{padding-top:25px}.sheet{padding:18px}.actions{flex-wrap:wrap}.poster{gap:16px;padding:19px}.copy p{width:100%}}
 @media(max-width:420px){.hero h1{font-size:7.4vw}.actions{font-size:13px;gap:13px}.over{letter-spacing:0}}
+.hero .over{font-weight:600;letter-spacing:.015em;font-size:clamp(14px,1.5vw,19px);font-family:inherit;line-height:1.5}
+.hero h1 em{font-style:italic}
+#sample .seg button{width:25%}
+.lab{padding:20px;background:var(--side);border-radius:10px;margin:24px 0;font-size:15px}
+.lab .branches{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
+.lab button,.lab output{display:block;border:1px solid var(--line);border-radius:7px;padding:10px;background:var(--paper);color:var(--accent)}
+.lab button:disabled{color:var(--mid);cursor:default;background:var(--tint)}
+.lab output{font:14px/1.8 var(--mono);white-space:pre-wrap}
+.lab .reset{margin-top:12px;padding:4px 10px;font-size:13px}
+@media(max-width:600px){footer.container{flex-wrap:wrap;gap:12px}.lab{padding:13px}.lab .branches{gap:6px}.lab button{font-size:13px}}

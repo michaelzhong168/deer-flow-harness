@@ -6,7 +6,7 @@ function find(){
  const terms=q.value.trim().toLowerCase().split(/\s+/);
  const hits=book.filter(c=>terms.every(term=>[c.no,c.title,c.desc,c.words].join(' ').toLowerCase().includes(term)));
  $('#hits').replaceChildren(...hits.map(c=>{const a=document.createElement('a');a.href=c.url;a.textContent=c.no+'　'+c.title;return a}));
- if(!hits.length)$('#hits').textContent='没有找到相关章节，试试「工具」或「task」。';
+ if(!hits.length)$('#hits').textContent='没有找到相关章节，试试「工具」或「StateGraph」。';
 }
 $('#search').onclick=()=>{q.value='';find();dialog.showModal();q.focus()};
 $('#close').onclick=()=>dialog.close();q.oninput=find;

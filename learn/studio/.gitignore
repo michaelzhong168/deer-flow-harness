@@ -1,7 +1,5 @@
 __pycache__/
-.state/
-.deer-flow/
 runs/
 *.sqlite*
 .env
-live.yaml
+.venv/

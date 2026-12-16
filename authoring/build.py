@@ -2,7 +2,6 @@ from pathlib import Path
 import re, html, os
 os.chdir(Path(__file__).resolve().parent)
 repo='https://github.com/michaelzhong168/deer-flow-harness'
-base='https://github.com/bytedance/deer-flow'
 e=html.escape
 def fmt(s):return re.sub(r'`([^`]+)`',r'<code>\1</code>',e(s))
 def icon(name):
@@ -11,15 +10,15 @@ def icon(name):
  return f'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="{d[name]}"/></svg>'
 def head(title,desc,n=0):
  share='article' if n else 'website'
- return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:type" content="{share}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:site_name" content="DeerFlow 实战 · AI 自媒体内容工作室"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}}catch{{}}</script><script src="track.js" defer></script></head>
-<body data-chapter="{n}"><header><div class="container bar"><a aria-label="工作室首页" class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">DeerFlow</a><span class="barline"></span><a class="series" href="index.html">AI 自媒体内容工作室</a><nav><a class="learn-link" href="index.html#catalog">课程目录</a><a class="learn-link" href="index.html#sample">样稿预览</a><button id="search">{icon('search')}<span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题">{icon('moon')}{icon('sun')}</button><a class="git" aria-label="本站 GitHub 仓库" href="{repo}" target="_blank" rel="noopener">{icon('git')}<span>GitHub</span></a></nav></div><div id="progress"></div></header>'''
+ return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:type" content="{share}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:site_name" content="基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}}catch{{}}</script><script src="track.js" defer></script></head>
+<body data-chapter="{n}"><header><div class="container bar"><a aria-label="工作室首页" class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">AI 工作室</a><span class="barline"></span><a class="series" href="index.html">LangGraph × LangChain</a><nav><a class="learn-link" href="index.html#catalog">课程目录</a><a class="learn-link" href="index.html#sample">样稿预览</a><button id="search">{icon('search')}<span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题">{icon('moon')}{icon('sun')}</button><a class="git" aria-label="本站 GitHub 仓库" href="{repo}" target="_blank" rel="noopener">{icon('git')}<span>GitHub</span></a></nav></div><div id="progress"></div></header>'''
 
 from tracks import generate
-generate(icon, head, fmt, base, repo)
+generate(icon, head, fmt, repo)
 Path('../index.html').write_text('''<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DeerFlow 实战 · AI 自媒体内容工作室</title>
+<title>基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室</title>
 <link rel="canonical" href="https://michaelzhong168.github.io/deer-flow-harness/learn/">
 <meta http-equiv="refresh" content="0;url=learn/index.html">
 <script>location.replace('learn/'+(location.protocol==='file:'?'index.html':'')+location.search+location.hash)</script>
-</head><body><a href="learn/index.html">进入 DeerFlow 实战 · AI 自媒体内容工作室</a></body></html>''')
+</head><body><a href="learn/index.html">进入 基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室</a></body></html>''')

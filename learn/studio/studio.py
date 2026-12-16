@@ -1,93 +1,93 @@
-import os
-import json
+"""本地编辑台。每次命令都重新连接同一个 SQLite 检查点库。"""
 import argparse
-import tempfile
+import json
+import re
 from pathlib import Path
 from uuid import uuid4
 
-ROOT = Path(__file__).resolve().parent
-os.environ["DEER_FLOW_HOME"] = str(ROOT / ".state")
-os.environ["DEER_FLOW_PROJECT_ROOT"] = str(ROOT)
-os.environ["DEER_FLOW_CONFIG_PATH"] = str(ROOT / "studio.yaml")
-from deerflow.client import DeerFlowClient
-from langgraph.checkpoint.memory import InMemorySaver
-from desk import load_brief, evidence
-from review import save
-from scripted import SRC, OUT
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
+
+from desk import audit, load_brief
+from review import inspect
+from workflow import build
 
 
-def run(path="brief.json", live=False):
-    brief = load_brief(path)
-    if live and not all(os.getenv(k) for k in ("LAB_BASE_URL", "LAB_MODEL", "LAB_API_KEY")):
-        raise ValueError("缺少模型连接参数")
-    config = ROOT / ("live.yaml" if live else "studio.yaml")
-    os.environ["DEER_FLOW_CONFIG_PATH"] = str(config)
-    bot = DeerFlowClient(config_path=str(config), checkpointer=InMemorySaver(),
-                         subagent_enabled=True, available_skills={"editorial"},
-                         thinking_enabled=False)
-    thread = uuid4().hex
-    with tempfile.TemporaryDirectory() as tmp:
-        source = Path(tmp) / "brief.json"
-        source.write_text(json.dumps(brief | {"facts": evidence(brief)}, ensure_ascii=False))
-        upload = bot.upload_files(thread, [source])
-        if not upload["success"] or upload["files"][0]["virtual_path"] != SRC:
-            raise RuntimeError("简报上传失败或路径不匹配")
-    prompt = f"/editorial 根据 {SRC} 分别委派图文作者和分镜导演。按技能约定合并并展示 {OUT}"
-    done = False
-    results, artifacts, trace = {}, set(), []
-    for event in bot.stream(prompt, thread_id=thread, recursion_limit=100):
-        msg = event.data
-        if event.type == "end":
-            done = True
-        if event.type == "values":
-            artifacts.update(msg.get("artifacts") or [])
-        if event.type != "messages-tuple":
-            continue
-        for c in msg.get("tool_calls", []):
-            print("CALL", c["name"], c["id"])
-            trace.append([c["name"], c["id"]])
-        if msg.get("type") == "tool":
-            print("RESULT", msg.get("name"), str(msg["content"])[:95])
-            if msg.get("name") == "task":
-                results[msg["tool_call_id"]] = msg["content"]
-    tasks = {cid for name, cid in trace if name == "task"}
-    if len(tasks) != 2 or tasks != results.keys() or not done or OUT not in artifacts:
-        raise RuntimeError(f"委派或展示不完整：{len(tasks)} 次委派，产物 {artifacts}")
-    checkpoint = bot.get_thread(thread)["checkpoints"][-1]
-    messages = checkpoint["values"]["messages"]
-    receipts = [m["additional_kwargs"] for m in messages if m.get("name") == "task"]
-    checks = []
-    for r in receipts:
-        verdict = r.get("subagent_acceptance_verdict", {})
-        tools = [t["tool_name"] for t in r.get("subagent_tool_receipts", [])
-                 if t["status"] == "success"]
-        if r.get("subagent_status") != "completed" or not verdict.get("all_hold"):
-            raise ValueError(f"分稿未通过验收 {verdict}")
-        if not {"read_file", "write_file"} <= set(tools):
-            raise ValueError("缺少子任务读写回执")
-        checks.extend(x["criterion"] for x in verdict["leaves"])
-    if set(checks) != {"file:writer.json json-valid", "file:director.json json-valid"}:
-        raise ValueError(f"验收范围错误 {checks}")
-    if not any((m.get("additional_kwargs", {}).get("skill_usage") or {}).get("name") == "editorial"
-               for m in messages):
-        raise RuntimeError("缺少 editorial 技能激活记录")
-    print("CHECK", checks)
-    raw, _ = bot.get_artifact(thread, OUT)
-    folder = ROOT / "runs" / thread
-    save(folder, brief, json.loads(raw))
-    (folder / "trace.json").write_text(json.dumps(dict(calls=trace, checks=checks), indent=2))
-    if not live:
-        answer = bot.chat("回看交付，上一轮展示了什么？", thread_id=thread)
-        if "draft.json" not in answer:
-            raise RuntimeError("第二轮没有读到第一轮的展示记录")
-        print(answer)
-    print("待审目录", folder)
-    return folder
+def resume(state, args):
+    if state.next != ("editorial",) or not state.interrupts:
+        raise ValueError("当前任务没有正在等待的审稿请求")
+    values = state.values
+    code, _ = inspect(values["folder"])
+    if code != values["code"]:
+        raise ValueError("原稿已改变，需恢复原稿")
+    if args.action == "approve":
+        if args.code != code:
+            raise ValueError("版本确认码有误，仍在等待审稿")
+        decision = {"action": "approve", "code": code}
+    else:
+        draft = json.loads(args.file.read_bytes())
+        audit(values["brief"], draft)
+        if draft == values["draft"]:
+            raise ValueError("没有改动，请编辑副本后再提交")
+        decision = {"action": "revise", "draft": draft}
+    return Command(resume=decision)
+
+
+def run(graph, args):
+    new = args.action == "start"
+    tid = uuid4().hex if new else args.thread
+    if not re.fullmatch("[0-9a-f]{32}", tid):
+        raise ValueError("请提供完整的任务 ID")
+    config = {"configurable": {"thread_id": tid}}
+    print("任务 ID", tid)
+    if new:
+        request = {"brief": load_brief(args.brief), "live": args.live, "root": f"runs/{tid}"}
+    else:
+        state = graph.get_state(config)
+        if not state.values:
+            raise ValueError("任务不存在，请检查 ID 与当前目录")
+        request = None if args.action == "status" else resume(state, args)
+
+    if request is not None:
+        for update in graph.stream(request, config, stream_mode="updates"):
+            for node in update:
+                if node != "__interrupt__":
+                    print("完成", node)
+    state = graph.get_state(config)
+    if state.interrupts:
+        folder = state.values["folder"]
+        print("待审", folder, "确认码", state.values["code"])
+        print(f"复制 {folder}/draft.json 为 edited.json，修改副本后运行")
+        print(f"python studio.py revise {tid} edited.json")
+        print("核对全部稿件及原始来源后，若同意归档，运行")
+        print(f'python studio.py approve {tid} {state.values["code"]}')
+    elif state.values.get("archive"):
+        print("已归档，未发布", state.values["archive"])
+    else:
+        print("未完成，下一步", state.next)
+    return state
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(dest="action", required=True)
+    start = sub.add_parser("start")
+    start.add_argument("brief", nargs="?", default="brief.json")
+    start.add_argument("--live", action="store_true")
+    for action in ("status", "revise", "approve"):
+        cmd = sub.add_parser(action)
+        cmd.add_argument("thread")
+        if action == "revise":
+            cmd.add_argument("file", type=Path)
+        if action == "approve":
+            cmd.add_argument("code")
+    Path("runs").mkdir(exist_ok=True)
+    with SqliteSaver.from_conn_string("runs/studio.sqlite") as saver:
+        run(build(saver), p.parse_args())
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("file", nargs="?", default="brief.json")
-    p.add_argument("--live", action="store_true")
-    args = p.parse_args()
-    run(args.file, args.live)
+    try:
+        main()
+    except (ValueError, KeyError, OSError, TypeError) as exc:
+        raise SystemExit(f"操作失败，请检查输入或配置。{exc}") from exc

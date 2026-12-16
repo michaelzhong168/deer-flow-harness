@@ -1,19 +1,21 @@
-# DeerFlow 实战 · AI 自媒体内容工作室
+# 基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室
 
 [在线学习](https://michaelzhong168.github.io/deer-flow-harness/learn/) · [预览样稿](https://michaelzhong168.github.io/deer-flow-harness/learn/#sample) · [下载项目](https://michaelzhong168.github.io/deer-flow-harness/learn/studio.zip) · [运行说明](learn/studio/README.md)
 
-使用 DeerFlow v2.2.0 和 Python 3.12，让图文作者和分镜导演分别处理同一份简报，再核对来源和执行回执，生成长文、短帖、口播脚本与封面排版。默认使用本地脚本模拟模型决策，真实执行 DeerFlow 的工具调用与子任务。样稿为虚构练习，项目只在本地归档。
+参考 [DeerFlow](https://github.com/bytedance/deer-flow) 的任务分工，使用 Python 3.12、LangChain 和 LangGraph 实现。无需安装 DeerFlow。
+
+两位 Agent 通过工具读取同一份简报，并行写出长文、短帖和三镜头脚本。程序核对来源、生成封面，随后暂停等待人工审稿。SQLite 保存进度，退修或批准后可以继续。默认用模板模拟模型回答，实际执行工作流和工具。两个案例均为虚构，交付包仅在本地归档。
 
 ## 八节课
 
-- [01 · 用 DeerFlow 搭建 AI 自媒体工作室，一份选题如何产出三种稿件？](learn/01-start.html)
-- [02 · 自媒体选题如何变成 Agent 能引用的证据？从采访记录到结构化 Brief](learn/02-brief.html)
-- [03 · 写一份可执行的 SKILL.md，如何约束图文作者与分镜导演？](learn/03-skill.html)
-- [04 · 一轮发出两个 task，如何让 DeerFlow 子 Agent 并行写稿又互不覆盖？](learn/04-delegate.html)
-- [05 · task 返回成功就能交稿吗？从执行回执到 acceptance_criteria](learn/05-checks.html)
-- [06 · 从 write_file 到 present_files，主编怎样拿回草稿并接着追问？](learn/06-artifacts.html)
-- [07 · AI 写了不存在的数字，如何在归档之前拦住它？](learn/07-quality.html)
-- [08 · 把脚本换成真实大模型，如何衡量自媒体 Agent 的创作质量？](learn/08-model.html)
+- [01 · 用 LangGraph 搭建 AI 内容工作室，一份选题怎样同时写成长文、短帖和分镜？](learn/01-start.html)
+- [02 · LangChain Agent 读什么？把采访笔记和清点表变成可引用的 Brief](learn/02-brief.html)
+- [03 · LangChain Agent Loop 怎么跑？用 @tool 和 create_agent 让作者先查证再写稿](learn/03-skill.html)
+- [04 · LangGraph StateGraph 如何并行分稿？让图文作者和分镜导演互不覆盖](learn/04-delegate.html)
+- [05 · LangGraph 的 combine 节点如何验稿？用 Python 拦下错引、错数和缺失分镜](learn/05-checks.html)
+- [06 · LangGraph Checkpoint 怎么保存进度？用 SQLite 和 thread_id 找回昨天的待审稿](learn/06-artifacts.html)
+- [07 · LangGraph interrupt 如何暂停审稿？用 Command 恢复、退修并锁定交付版本](learn/07-quality.html)
+- [08 · LangChain 接入真实模型后，怎样评测自媒体 Agent 的交稿质量？](learn/08-model.html)
 
 ## 维护网页
 
