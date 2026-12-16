@@ -29,3 +29,21 @@
 .lab output{font:14px/1.8 var(--mono);white-space:pre-wrap}
 .lab .reset{margin-top:12px;padding:4px 10px;font-size:13px}
 @media(max-width:600px){footer.container{flex-wrap:wrap;gap:12px}.lab{padding:13px}.lab .branches{gap:6px}.lab button{font-size:13px}}
+.poster.artcard{background:transparent;border-radius:0;overflow:visible;padding:0;gap:14px;transform:rotate(1.8deg);color:var(--mid)}
+.artcard img{display:block;width:100%;border-radius:8px;box-shadow:0 15px 28px #203c331c}
+.artcard:before,.artcard:after{display:none}
+.artcard small{text-align:right;letter-spacing:0}
+#sample .seg{display:grid;grid-template-columns:repeat(8,1fr);max-width:780px}
+#sample .seg button{width:100%}
+#sample .sheet{max-width:780px}
+#text{overflow-wrap:anywhere}
+#platform{font-size:14px;padding:6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.sample-actions,.sample-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sample-head{justify-content:space-between;margin-bottom:16px}
+.sample-head h3{margin:0}
+.sample-actions{justify-content:center;gap:20px;font-size:14px}
+#covers:not([hidden]){display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:15px}
+#covers img{width:100%;display:block;margin-bottom:10px;border-radius:4px}
+#covers a{font-size:13px}
+.lab .branches{grid-template-columns:repeat(3,1fr)}
+@media(max-width:760px){.poster.artcard{transform:none;gap:8px}#sample .seg{grid-template-columns:repeat(4,1fr)}.sheet h3{font-size:20px}#covers:not([hidden]){grid-template-columns:1fr 1fr}#covers a:first-child{grid-column:span 2}.sample-actions{gap:9px;font-size:13px}.lab .branches{grid-template-columns:1fr}}

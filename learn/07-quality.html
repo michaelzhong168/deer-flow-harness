@@ -1,68 +1,54 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LangGraph interrupt 如何暂停审稿？用 Command 恢复、退修并锁定交付版本 | AI 自媒体内容工作室</title><meta name="description" content="退回一处标题修改，观察条件边如何跳过写稿节点，并验证旧确认码无法批准新稿。"><meta property="og:type" content="article"><meta property="og:title" content="LangGraph interrupt 如何暂停审稿？用 Command 恢复、退修并锁定交付版本 | AI 自媒体内容工作室"><meta property="og:description" content="退回一处标题修改，观察条件边如何跳过写稿节点，并验证旧确认码无法批准新稿。"><meta property="og:site_name" content="基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="track.js" defer></script></head>
-<body data-chapter="7"><header><div class="container bar"><a aria-label="工作室首页" class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">AI 工作室</a><span class="barline"></span><a class="series" href="index.html">LangGraph × LangChain</a><nav><a class="learn-link" href="index.html#catalog">课程目录</a><a class="learn-link" href="index.html#sample">样稿预览</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 课程目录</a><h4>素材与工具</h4><a  href="01-start.html"><small>01</small>工作室架构</a><a  href="02-brief.html"><small>02</small>简报与证据</a><a  href="03-skill.html"><small>03</small>Agent Loop 与工具</a><h4>工作流编排</h4><a  href="04-delegate.html"><small>04</small>StateGraph 并行分稿</a><a  href="05-checks.html"><small>05</small>合稿与事实校验</a><a  href="06-artifacts.html"><small>06</small>SQLite 检查点</a><h4>审稿与评测</h4><a aria-current="page" href="07-quality.html"><small>07</small>interrupt 人工审稿</a><a  href="08-model.html"><small>08</small>模型接入与评测</a></aside><article>
-        <div class="crumb"><a href="index.html">AI 自媒体内容工作室</a>　/　07　/　人工审稿</div>
-        <h1>LangGraph interrupt 如何暂停审稿？用 Command 恢复、退修并锁定交付版本</h1><p class="lead">编辑想把“一本旧书的下一站”改成“书桌搬走后，旧书去了哪里？”只改标题，正文和分镜都满意。怎样让程序等编辑改完，并保证最后装进压缩包的是刚才看过的版本？</p>
-        <div class="resources"><a class="download" href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/studio">项目源码 ↗</a><a href="index.html#sample">样稿预览</a></div><h2>把暂停点放在文件写完之后</h2><p>LangGraph 恢复中断时，会从所在节点的开头重新执行。若在 interrupt 前创建文件夹，恢复时就可能再创建一次。这里把写文件放在上一个节点 preview，editorial 只提交待审信息，再接收编辑的决定。</p><figure><figcaption><span>workflow.py · 53-68</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def editorial(state):
-    decision = interrupt({&quot;folder&quot;: state[&quot;folder&quot;], &quot;code&quot;: state[&quot;code&quot;]})
-    return {&quot;decision&quot;: decision}
-
-
-def revise(state):
-    draft = state[&quot;decision&quot;][&quot;draft&quot;]
-    audit(state[&quot;brief&quot;], draft)
-    return {&quot;draft&quot;: draft, &quot;version&quot;: state[&quot;version&quot;] + 1}
-
-
-def archive(state):
-    code = state[&quot;decision&quot;][&quot;code&quot;]
-    if code != state[&quot;code&quot;]:
-        raise ValueError(&quot;批准的版本与检查点不一致&quot;)
-    return {&quot;archive&quot;: str(approve(state[&quot;folder&quot;], code))}</code></pre></figure><p>编辑提交修改时，命令行先检查磁盘上的原件、检查点中的摘要以及新稿的结构。检查成功后才构造 Command。这样，误输确认码或少交一个镜头，仍有机会在原来的暂停点重新提交。</p><figure><figcaption><span>studio.py · 16-33</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def resume(state, args):
-    if state.next != (&quot;editorial&quot;,) or not state.interrupts:
-        raise ValueError(&quot;当前任务没有正在等待的审稿请求&quot;)
-    values = state.values
-    code, _ = inspect(values[&quot;folder&quot;])
-    if code != values[&quot;code&quot;]:
-        raise ValueError(&quot;原稿已改变，需恢复原稿&quot;)
-    if args.action == &quot;approve&quot;:
-        if args.code != code:
-            raise ValueError(&quot;版本确认码有误，仍在等待审稿&quot;)
-        decision = {&quot;action&quot;: &quot;approve&quot;, &quot;code&quot;: code}
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Designer Agent 怎么做中文封面？让图像模型画插图，用 Pillow 排三种尺寸 | AI 自媒体内容工作室</title><meta name="description" content="把插图、标题和版式拆开，一次生成横版、图文竖版与短视频封面，改标题时重新排版。"><meta property="og:type" content="article"><meta property="og:title" content="Designer Agent 怎么做中文封面？让图像模型画插图，用 Pillow 排三种尺寸 | AI 自媒体内容工作室"><meta property="og:description" content="把插图、标题和版式拆开，一次生成横版、图文竖版与短视频封面，改标题时重新排版。"><meta property="og:site_name" content="基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="track.js" defer></script></head>
+<body data-chapter="7"><header><div class="container bar"><a aria-label="工作室首页" class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">AI 工作室</a><span class="barline"></span><a class="series" href="index.html">LangGraph × LangChain</a><nav><a class="learn-link" href="index.html#catalog">课程目录</a><a class="learn-link" href="index.html#sample">交付预览</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 课程目录</a><h4>调研与编排</h4><a  href="01-start.html"><small>01</small>七个 Agent 的分工</a><a  href="02-brief.html"><small>02</small>Research 热点调研</a><a  href="03-skill.html"><small>03</small>Planner 与 Agent Loop</a><a  href="04-delegate.html"><small>04</small>StateGraph 并行分稿</a><h4>内容制作</h4><a  href="05-checks.html"><small>05</small>Writer 图文创作</a><a  href="06-artifacts.html"><small>06</small>Video 分镜与字幕</a><a aria-current="page" href="07-quality.html"><small>07</small>Designer 封面设计</a><a  href="08-model.html"><small>08</small>Publisher 平台文案</a><h4>审核与交付</h4><a  href="09-review.html"><small>09</small>Reviewer 事实核查</a><a  href="10-checkpoint.html"><small>10</small>SQLite 检查点</a><a  href="11-approve.html"><small>11</small>interrupt 与退修</a><a  href="12-live.html"><small>12</small>模型接入与评测</a></aside><article>
+        <div class="crumb"><a href="index.html">AI 自媒体内容工作室</a>　/　07　/　视觉交付</div>
+        <h1>Designer Agent 怎么做中文封面？让图像模型画插图，用 Pillow 排三种尺寸</h1><p class="lead">横版封面看起来很好。把它直接裁成竖版，左边的标题丢了一半。另一个常见问题是，插图已经满意，标题却在审稿时改了一个字。怎样让两件事互不牵连？</p>
+        <div class="resources"><a class="download" href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/studio">项目源码 ↗</a><a href="index.html#sample">交付预览</a></div><h2>先把设计方案和最终像素分开</h2><p>设计师先交 palette 和 prompt。默认模式根据配色绘制纸张与节点图形。明确开启 --art 时，程序向配置的图像服务请求一张无字插图。两种模式都在本地用稿件的 title 排中文，标题不会从画面中反向识别。</p><figure><figcaption><span>workflow.py · 65-69</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def designer(state):
+    c = context(state)
+    palette = {&quot;产品观察&quot;:&quot;ink&quot;, &quot;社区换书&quot;:&quot;clay&quot;}.get(c[&quot;brief&quot;].get(&quot;tag&quot;), &quot;pine&quot;)
+    example = {&quot;palette&quot;: palette, &quot;prompt&quot;: &quot;复古印刷风静物，纸张与编辑铅笔，墨绿和橙色，主题为&quot;+c[&quot;brief&quot;][&quot;topic&quot;]}
+    return {&quot;design&quot;: assign(&quot;designer&quot;, c, example, state[&quot;live&quot;])}</code></pre></figure><table><tbody><tr><th>输出</th><th>尺寸</th><th>项目里的用途</th></tr><tr><td>covers/wide.png</td><td>1600 × 900</td><td>公众号和 B站的横版素材</td></tr><tr><td>covers/note.png</td><td>1080 × 1440</td><td>小红书图文素材</td></tr><tr><td>covers/story.png</td><td>1080 × 1920</td><td>抖音竖屏素材</td></tr></tbody></table><p>这些是本项目的工作尺寸。正式投放前还要在目标平台预览裁切范围。首期封面点击即可查看原始大小。</p><a class="ref" href="examples/news-wide.png">打开本地渲染的横版封面 ↗</a><h2>先算剩余空间，再决定字号</h2><p>横版左侧放标题、右侧放图。竖版把插图下移，标题占据上方空间。用 getlength 测量文字真实宽度，逐步缩小字号。遇到逗号时尝试按语义分行，避免把问号单独挤到新行。</p><figure><figcaption><span>covers.py · 74-</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>    s = int(unit*.76 if wide else min(.76*w,.43*h))
+    x = w-margin-s if wide else (w-s)//2
+    y = (h-s)//2 if wide else h-2*margin-s-int(unit*.035)
+    if art is None:
+        illustration(d,x,y,s,bg,accent,warm)
     else:
-        draft = json.loads(args.file.read_bytes())
-        audit(values[&quot;brief&quot;], draft)
-        if draft == values[&quot;draft&quot;]:
-            raise ValueError(&quot;没有改动，请编辑副本后再提交&quot;)
-        decision = {&quot;action&quot;: &quot;revise&quot;, &quot;draft&quot;: draft}
-    return Command(resume=decision)</code></pre></figure><h2>亲手把 v1 退回，生成一份 v2</h2><p>运行 start，选择默认换书会案例。进入它打印的 v1 目录阅读四份稿件，再回到 studio 目录。用下面的命令复制结构化稿件。把路径里的任务ID换成终端给出的值，若已有同名副本请先换个文件名。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python studio.py start</code></pre></figure><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>cp -n runs/任务ID/v1/draft.json edited.json</code></pre></figure><p>打开 edited.json，只修改 title 并保存。然后执行下面两条命令。条件边选择 revise，生成新的 v2，流程再次停在 editorial。查看封面和文章标题是否同步更新，旧目录里的标题应该保持原样。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python studio.py revise 任务ID edited.json
-python studio.py status 任务ID</code></pre></figure><figure><figcaption><span>workflow.py · 80-85</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>    graph.add_edge(&quot;preview&quot;, &quot;editorial&quot;)
-    graph.add_conditional_edges(&quot;editorial&quot;, lambda s: s[&quot;decision&quot;][&quot;action&quot;],
-                                {&quot;revise&quot;: &quot;revise&quot;, &quot;approve&quot;: &quot;archive&quot;})
-    graph.add_edge(&quot;revise&quot;, &quot;preview&quot;)
-    graph.add_edge(&quot;archive&quot;, END)
-    return graph.compile(checkpointer=saver)</code></pre></figure><h2>试着用昨天的确认码批准今天的稿件</h2><p>先输入 v1 的旧码，命令应拒绝归档。再读一遍 v2，确认 61 的单位、便签原话以及产品宣传中可能过度推断的地方。只有编辑决定通过时，才执行第二条。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python studio.py approve 任务ID 旧确认码</code></pre></figure><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python studio.py approve 任务ID 新确认码</code></pre></figure><p>inspect 重新渲染并逐字节核对文件，再从文件名与内容计算摘要。归档时校验一次，避免把后改的文件装进去。摘要只能确认版本，不能证明谁批准了稿件。本地教学项目按单人操作设计。</p><figure><figcaption><span>review.py · 19-</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def inspect(folder):
-    folder = Path(folder)
-    raw = {k: (folder / k).read_bytes() for k in (&quot;input.json&quot;, &quot;draft.json&quot;)}
-    data = render(json.loads(raw[&quot;input.json&quot;]), json.loads(raw[&quot;draft.json&quot;]))
-    for name, content in data.items():
-        raw[name] = (folder / name).read_bytes()
-        if raw[name] != content.encode():
-            raise ValueError(&quot;文件与结构化稿不一致，请另存修订版&quot;)
-    token = hashlib.sha256()
-    for name, blob in sorted(raw.items()):
-        token.update(name.encode() + hashlib.sha256(blob).digest())
-    return token.hexdigest()[:16], raw
-
-
-def approve(folder, code):
-    expected, files = inspect(folder)
-    if code != expected:
-        raise ValueError(&quot;版本改变或确认码有误，请重新阅读&quot;)
-    target = Path(folder) / (&quot;reviewed-&quot; + code + &quot;.zip&quot;)
-    with ZipFile(target, &quot;x&quot;, ZIP_DEFLATED) as out:
-        for name, blob in files.items():
-            out.writestr(name, blob)
-        out.writestr(&quot;REVIEW.txt&quot;, &quot;编辑复核记录 &quot; + code + &quot;，仅本地归档，未发布。&quot;)
-    return target</code></pre></figure><p>打开 reviewed 压缩包可以找到六份原件和 REVIEW.txt。原稿的待审字样原样保留，复核记录单独存放，方便下次对照。没有任何社交平台发布动作。</p><a class="ref" href="https://docs.langchain.com/oss/python/langgraph/interrupts">LangGraph 文档 · interrupt 与 Command 恢复 ↗</a><div class="verify"><b>验收标准</b>旧码被拒绝后还能查到待审的 v2。只有用新码通过审稿才会生成压缩包，退修过程中不再出现 writer 或 director。</div><details><summary><small>排查与思考</small>我直接改了 article.md，为什么连退修都失败？</summary><p>程序需要先核实原始文件。把改动另存，恢复原件，再将修改写入 draft.json 的副本。若原件已经丢失且没有备份，应重新建任务并重新审稿。</p></details><a class="ref" href="https://github.com/michaelzhong168/deer-flow-harness/blob/main/learn/studio/workflow.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照源码 · workflow.py ↗</a>
-        <div class="pager"><a href="06-artifacts.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> SQLite 检查点</a><a href="08-model.html">模型接入与评测 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="index.html#catalog">课程目录</a><a href="index.html#sample">样稿预览</a><a href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/bytedance/deer-flow">架构参考 · DeerFlow ↗</a></footer>
+        im.paste(ImageOps.fit(art,(s,s)),(x,y))
+    width = (x if wide else w)-2*margin
+    top, bottom = margin*2, h-2*margin if wide else y-margin//2
+    for n in range(int(unit*.145), 15, -2):
+        f = font(n)
+        lines = [&quot;&quot;]
+        for char in title:
+            if f.getlength(lines[-1]+char)&gt;width:
+                lines.append(&quot;&quot;)
+            lines[-1] += char
+        if &quot;，&quot; in title:
+            first, rest = title.split(&quot;，&quot;, 1)
+            if rest and max(f.getlength(first+&quot;，&quot;), f.getlength(rest)) &lt;= width:
+                lines = [first+&quot;，&quot;,rest]
+        if len(lines)&gt;1 and len(lines[-1]) &lt; 3 and n &gt; 32:
+            continue
+        if len(lines)*n*1.19 &lt;= bottom-top and all(t[0] not in &quot;？！，。、&quot; for t in lines):
+            break
+    start = top + (bottom-top-len(lines)*n*1.19)/2
+    for i,t in enumerate(lines):
+        d.text((margin,start+i*n*1.19), t, font=f, anchor=&quot;lt&quot;, stroke_width=max(1,n//45),
+               fill=PAPER if i==0 else accent)
+    buf=BytesIO()
+    im.save(buf, format=&quot;PNG&quot;)
+    return buf.getvalue()</code></pre></figure><p>打开三张图片，观察标题的断行位置。在 Linux 上若找不到字体，把 STUDIO_FONT 设成可读取的中文字体路径。即使输出尺寸正确，缺字的图片依然要退回。</p><h2>只在需要时调用生成式配图</h2><p>下面的函数要求图像接口返回 base64 数据。项目只取一张图，分别放进三种画布。模型名称、服务地址与密钥的设置放在第十二章。先用测试替身检验接口返回的数据能否被识别。</p><figure><figcaption><span>covers.py · 24-37</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def generate_art(prompt):
+    from openai import OpenAI
+    client = OpenAI(api_key=os.environ[&quot;STUDIO_IMAGE_KEY&quot;], base_url=os.environ[&quot;STUDIO_IMAGE_URL&quot;],
+                    timeout=180, max_retries=0)
+    result = client.images.generate(model=os.environ[&quot;STUDIO_IMAGE_MODEL&quot;],
+                                    prompt=prompt + &quot;。方形构图，原创静物插画，不含人物、文字或商标。&quot;,
+                                    size=&quot;1024x1024&quot;, n=1)
+    if not result.data[0].b64_json:
+        raise ValueError(&quot;图像服务须返回 b64_json&quot;)
+    data = base64.b64decode(result.data[0].b64_json, validate=True)
+    with Image.open(BytesIO(data)) as im:
+        if im.width * im.height &gt; 16_000_000:
+            raise ValueError(&quot;底图尺寸过大&quot;)
+        return im.convert(&quot;RGB&quot;)</code></pre></figure><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -m unittest -v test_studio.StudioTests.test_image_adapter test_studio.StudioTests.test_join</code></pre></figure><p>配图阶段位于 preview。若开启 --art，退修再生成预览时也会再次调用服务，可能计费。批准时直接读取已审图片，不会再画一遍。</p><div class="verify"><b>验收标准</b>检查标题与 draft.json 一致，标点、字号和安全边距合理。确认三张图片的实际像素，并能说清楚图像模型负责哪一层。</div><details><summary><small>排查与思考</small>为什么不用一条指令直接让模型生成三张带字海报？</summary><p>三张图可能出现不同的字形、文案或构图。固定标题数据和本地版式，可以逐字核对版本，减少同一条标题在不同画幅里发生偏移的机会。</p></details><a class="ref" href="https://github.com/michaelzhong168/deer-flow-harness/blob/main/learn/studio/covers.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照源码 · covers.py ↗</a>
+        <div class="pager"><a href="06-artifacts.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> Video 分镜与字幕</a><a href="08-model.html">Publisher 平台文案 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="index.html#catalog">课程目录</a><a href="index.html#sample">交付预览</a><a href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/bytedance/deer-flow">架构参考 · DeerFlow ↗</a></footer>
 <dialog aria-label="搜索课程"><div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><input id="q" type="search" aria-label="关键词" placeholder="搜索课程、函数或命令…" autocomplete="off"><button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="hits"></div></dialog></body></html>

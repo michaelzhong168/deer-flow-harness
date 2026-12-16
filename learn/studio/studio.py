@@ -8,7 +8,8 @@ from uuid import uuid4
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
-from desk import audit, load_brief
+from desk import validate
+from research import DEFAULT
 from review import inspect
 from workflow import build
 
@@ -17,7 +18,8 @@ def resume(state, args):
     if state.next != ("editorial",) or not state.interrupts:
         raise ValueError("当前任务没有正在等待的审稿请求")
     values = state.values
-    code, _ = inspect(values["folder"])
+    inspect(values["folder"], values["fingerprint"])
+    code = values["fingerprint"][:16]
     if code != values["code"]:
         raise ValueError("原稿已改变，需恢复原稿")
     if args.action == "approve":
@@ -26,7 +28,7 @@ def resume(state, args):
         decision = {"action": "approve", "code": code}
     else:
         draft = json.loads(args.file.read_bytes())
-        audit(values["brief"], draft)
+        validate(values["report"]["brief"], draft)
         if draft == values["draft"]:
             raise ValueError("没有改动，请编辑副本后再提交")
         decision = {"action": "revise", "draft": draft}
@@ -41,7 +43,13 @@ def run(graph, args):
     config = {"configurable": {"thread_id": tid}}
     print("任务 ID", tid)
     if new:
-        request = {"brief": load_brief(args.brief), "live": args.live, "root": f"runs/{tid}"}
+        path = args.brief
+        if args.request.endswith(".json") and not path and not args.online:
+            path = args.request
+        mode = "online" if args.online else "brief" if path else "demo"
+        job = dict(request=("使用指定简报" if path and args.request in (DEFAULT,path) else args.request), mode=mode, keyword=args.keyword, days=args.days, path=path)
+        request = {"job": job, "live": args.live, "art":args.art, "root": f"runs/{tid}"}
+        print("来源", mode, "文本模型", args.live, "生成式配图", args.art)
     else:
         state = graph.get_state(config)
         if not state.values:
@@ -56,8 +64,11 @@ def run(graph, args):
     state = graph.get_state(config)
     if state.interrupts:
         folder = state.values["folder"]
+        print("请核对 research.md、review.md、covers/ 和 publish/")
         print("待审", folder, "确认码", state.values["code"])
         print(f"复制 {folder}/draft.json 为 edited.json，修改副本后运行")
+        if state.values["live"] or state.values["art"]:
+            print("注意：退修会再次调用已开启的审稿模型或配图服务，可能计费。")
         print(f"python studio.py revise {tid} edited.json")
         print("核对全部稿件及原始来源后，若同意归档，运行")
         print(f'python studio.py approve {tid} {state.values["code"]}')
@@ -72,7 +83,13 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="action", required=True)
     start = sub.add_parser("start")
-    start.add_argument("brief", nargs="?", default="brief.json")
+    start.add_argument("request", nargs="?", default=DEFAULT)
+    mode = start.add_mutually_exclusive_group()
+    mode.add_argument("--online", action="store_true")
+    mode.add_argument("--brief")
+    start.add_argument("--keyword")
+    start.add_argument("--days", type=int)
+    start.add_argument("--art", action="store_true")
     start.add_argument("--live", action="store_true")
     for action in ("status", "revise", "approve"):
         cmd = sub.add_parser(action)
@@ -81,9 +98,10 @@ def main():
             cmd.add_argument("file", type=Path)
         if action == "approve":
             cmd.add_argument("code")
+    args = p.parse_args()
     Path("runs").mkdir(exist_ok=True)
     with SqliteSaver.from_conn_string("runs/studio.sqlite") as saver:
-        run(build(saver), p.parse_args())
+        run(build(saver), args)
 
 
 if __name__ == "__main__":

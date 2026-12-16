@@ -11,7 +11,12 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from agents import assign
-from desk import compose, load_brief
+from PIL import Image
+from covers import SIZES, generate_art
+from research import DEFAULT
+from io import BytesIO
+import base64
+from desk import load_brief
 from workflow import build
 
 
@@ -35,28 +40,33 @@ class StudioTests(unittest.TestCase):
         return tid, code, self.root / "runs" / tid / "v1"
 
     def test_role_contract(self):
-        for role in ("writer", "director"):
-            self.assertEqual(assign(self.brief, role), compose(self.brief, role))
+        self.assertEqual(assign("planner", self.brief, {"hook":"a"}), {"hook":"a"})
 
     def test_no_receipt(self):
         with patch("agents.create_agent") as factory:
             factory.return_value.invoke.return_value = {"messages": [AIMessage(content="{}")]}
-            with self.assertRaisesRegex(ValueError, "读取一次简报"):
-                assign(self.brief, "writer")
+            with self.assertRaisesRegex(ValueError, "工具回执"):
+                assign("writer",self.brief,{})
 
     def test_join(self):
         with SqliteSaver.from_conn_string(":memory:") as saver:
             graph = build(saver)
             config = {"configurable": {"thread_id": "join"}}
-            data = {"brief": self.brief, "live": False, "root": str(self.root)}
+            data = {"job":{"request":DEFAULT}, "art":False, "live": False, "root": str(self.root)}
             events = list(graph.stream(data, config, stream_mode="updates"))
             nodes = [key for event in events for key in event]
-            self.assertCountEqual(nodes[1:3], ["writer", "director"])
-            self.assertEqual(nodes[3:], ["combine", "preview", "__interrupt__"])
+            self.assertCountEqual(nodes[2:5], ["writer", "video", "designer"])
+            self.assertEqual(nodes[5:], ["publisher", "reviewer", "preview", "__interrupt__"])
             history = list(graph.get_state_history(config))
-            self.assertTrue(any(set(s.next) == {"writer", "director"} for s in history))
+            self.assertTrue(any(set(s.next) == {"writer", "video", "designer"} for s in history))
             self.assertTrue(history[0].interrupts)
             self.assertFalse(list(self.root.rglob("*.zip")))
+            folder = self.root/"v1"
+            for key,size in SIZES.items():
+                with Image.open(folder/"covers"/(key+".png")) as img:
+                    self.assertEqual(img.size,size)
+            self.assertEqual(len(list((folder/"publish").glob("*.md"))),4)
+            self.assertTrue((folder/"subtitles.srt").is_file())
 
     def test_revise_and_resume(self):
         tid, code, folder = self.start()
@@ -64,7 +74,7 @@ class StudioTests(unittest.TestCase):
         edit = self.root / "edited.json"
         draft = json.loads((folder / "draft.json").read_bytes())
         edit.write_text(json.dumps(draft | {"shots": []}))
-        self.assertIn("三个镜头", self.cli("revise", tid, str(edit), fails=True))
+        self.assertIn("六个镜头", self.cli("revise", tid, str(edit), fails=True))
         title = "书桌搬走后，旧书去了哪里？"
         edit.write_text(json.dumps(draft | {"title": title}))
         output = self.cli("revise", tid, str(edit))
@@ -86,3 +96,22 @@ class StudioTests(unittest.TestCase):
         (folder / "article.md").write_text("改过的稿件")
         self.cli("approve", tid, code, fails=True)
         self.assertFalse(list(folder.glob("*.zip")))
+
+    def test_image_adapter(self):
+        buf=BytesIO()
+        Image.new("RGB",(32,32),"red").save(buf,format="PNG")
+        with patch.dict("os.environ",STUDIO_IMAGE_URL="https://example.invalid",
+                        STUDIO_IMAGE_MODEL="fixture",STUDIO_IMAGE_KEY="fixture"), patch("openai.OpenAI") as mock:
+            result=mock.return_value.images.generate.return_value
+            result.data[0].b64_json=base64.b64encode(buf.getvalue()).decode()
+            self.assertEqual(generate_art("纸张").size,(32,32))
+
+    def test_manifest(self):
+        tid,code,folder = self.start()
+        (folder/"manifest.json").write_text("{}")
+        self.assertIn("清单", self.cli("approve",tid,code,fails=True))
+
+    def test_cover_change(self):
+        tid,code,folder = self.start()
+        (folder/"covers/note.png").write_bytes(b"oops")
+        self.assertIn("原件",self.cli("approve",tid,code,fails=True))

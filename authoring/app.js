@@ -12,6 +12,7 @@ $('#search').onclick=()=>{q.value='';find();dialog.showModal();q.focus()};
 $('#close').onclick=()=>dialog.close();q.oninput=find;
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&dialog.open){e.preventDefault();dialog.close();return}
  if(e.key==='/'&&!dialog.open&&!e.metaKey&&!e.ctrlKey){e.preventDefault();$('#search').click()}
  if(e.key==='Enter'&&document.activeElement===q)$('#hits a')?.click();
 });

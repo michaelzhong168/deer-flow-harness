@@ -1,43 +1,58 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LangChain Agent 读什么？把采访笔记和清点表变成可引用的 Brief | AI 自媒体内容工作室</title><meta name="description" content="从 86 本和 61 本算出余量，区分原话、计算结果与编辑角度，让三种稿件共用同一组证据。"><meta property="og:type" content="article"><meta property="og:title" content="LangChain Agent 读什么？把采访笔记和清点表变成可引用的 Brief | AI 自媒体内容工作室"><meta property="og:description" content="从 86 本和 61 本算出余量，区分原话、计算结果与编辑角度，让三种稿件共用同一组证据。"><meta property="og:site_name" content="基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="track.js" defer></script></head>
-<body data-chapter="2"><header><div class="container bar"><a aria-label="工作室首页" class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">AI 工作室</a><span class="barline"></span><a class="series" href="index.html">LangGraph × LangChain</a><nav><a class="learn-link" href="index.html#catalog">课程目录</a><a class="learn-link" href="index.html#sample">样稿预览</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 课程目录</a><h4>素材与工具</h4><a  href="01-start.html"><small>01</small>工作室架构</a><a aria-current="page" href="02-brief.html"><small>02</small>简报与证据</a><a  href="03-skill.html"><small>03</small>Agent Loop 与工具</a><h4>工作流编排</h4><a  href="04-delegate.html"><small>04</small>StateGraph 并行分稿</a><a  href="05-checks.html"><small>05</small>合稿与事实校验</a><a  href="06-artifacts.html"><small>06</small>SQLite 检查点</a><h4>审稿与评测</h4><a  href="07-quality.html"><small>07</small>interrupt 人工审稿</a><a  href="08-model.html"><small>08</small>模型接入与评测</a></aside><article>
-        <div class="crumb"><a href="index.html">AI 自媒体内容工作室</a>　/　02　/　输入设计</div>
-        <h1>LangChain Agent 读什么？把采访笔记和清点表变成可引用的 Brief</h1><p class="lead">“61 本被带走”写成“61 人来换书”，数字没变，事实却变了。要让图文和口播都说清楚一件事，先决定哪些信息可以改写，哪些必须逐字保留。</p>
-        <div class="resources"><a class="download" href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/studio">项目源码 ↗</a><a href="index.html#sample">样稿预览</a></div><h2>先把编辑判断和现场记录分开</h2><p>打开 brief.json。读者画像 audience 决定解释到什么程度，angle 是编辑想追问的问题，cta 是希望读者做的事。它们可以指导写作，却不能证明发生过什么。清点表放在 A，志愿者的现场记录放在 B。</p><figure><figcaption><span>brief.json</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>{
-  &quot;topic&quot;: &quot;一本旧书的下一站&quot;,
-  &quot;audience&quot;: &quot;第一次参加换书活动的读者&quot;,
-  &quot;scene&quot;: &quot;最后一张桌子收起来时，志愿者还在逐本翻找书签。&quot;,
-  &quot;unit&quot;: &quot;本&quot;,
-  &quot;item&quot;: &quot;旧书&quot;,
-  &quot;arrived&quot;: 86,
-  &quot;taken&quot;: 61,
-  &quot;destination&quot;: &quot;社区阅览架&quot;,
-  &quot;note&quot;: &quot;有位读者把写给陌生人的便签留在了书里。&quot;,
-  &quot;source_a&quot;: &quot;虚构活动清点表&quot;,
-  &quot;source_b&quot;: &quot;虚构志愿者记录&quot;,
-  &quot;label&quot;: &quot;虚构教学样本&quot;,
-  &quot;angle&quot;: &quot;散场之后，还有一批旧书没被带走。它们去了哪里？&quot;,
-  &quot;cta&quot;: &quot;如果你也想试试换书，不妨给下一位读者留一句话。不必写名字，只写下愿意把书交给别人的理由。你会写什么？&quot;,
-  &quot;tag&quot;: &quot;社区换书&quot;
-}</code></pre></figure><p>假设编辑把 angle 改成“为什么大家都爱在书里夹便签？”一句现场观察只能证明有人这样做过。提示词可以提出这个角度，审稿人仍要把“大家都爱”改掉。先标明材料的出处，才知道该向谁求证。</p><h2>让 Python 先算出剩下的 25 本</h2><p>这里把计算提前到 evidence。两位 Agent 收到的是相同的完整句子，带主语、单位和去向。若拿走的比收到的多，程序会在分稿前报错。缺字段、负数和把数量填成字符串也需要在这里处理。</p><figure><figcaption><span>desk.py · 14-34</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def evidence(b):
-    keys = (&quot;topic&quot;, &quot;audience&quot;, &quot;scene&quot;, &quot;angle&quot;, &quot;cta&quot;, &quot;note&quot;,
-            &quot;source_a&quot;, &quot;source_b&quot;, &quot;label&quot;)
-    if not isinstance(b, dict):
-        raise ValueError(&quot;简报必须是 JSON 对象&quot;)
-    if &quot;claim&quot; not in b:
-        keys += (&quot;item&quot;, &quot;unit&quot;, &quot;destination&quot;)
-    if any(not isinstance(b.get(k), str) or not b[k].strip() for k in keys):
-        raise ValueError(&quot;缺少必填素材字段&quot;)
-    if &quot;claim&quot; in b:
-        if not isinstance(b[&quot;claim&quot;], str) or not b[&quot;claim&quot;].strip():
-            raise ValueError(&quot;缺少可核对的主张&quot;)
-        return {&quot;A&quot;: b[&quot;claim&quot;], &quot;B&quot;: b[&quot;note&quot;]}
-    n, m = b.get(&quot;arrived&quot;), b.get(&quot;taken&quot;)
-    if type(n) is not int or type(m) is not int or not 0 &lt;= m &lt;= n:
-        raise ValueError(&quot;清点表数量不成立&quot;)
-    return {
-        &quot;A&quot;: f&quot;{b[&#x27;item&#x27;]}共收到 {n} {b[&#x27;unit&#x27;]}，带走 {m} {b[&#x27;unit&#x27;]}，&quot;
-             f&quot;剩下 {n-m} {b[&#x27;unit&#x27;]}转入{b[&#x27;destination&#x27;]}。&quot;,
-        &quot;B&quot;: b[&quot;note&quot;],
-    }</code></pre></figure><p>在终端直接调用它，然后用一个临时副本把带走的数量改成 60。原文件不会改变。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -c &quot;from desk import *; b=load_brief(); print(evidence(b)); print(evidence(dict(b,taken=60)))&quot;</code></pre></figure><p>第一份 A 应该写“剩下 25 本”，第二份变成“剩下 26 本”。B 仍是那张留给陌生人的便签。这个实验把算术错误和模型改写错误分开了。</p><h2>产品试用能沿用这份输入吗</h2><p>再看 launch.json。24 位受邀，18 位完成任务。拿两数相减，没法知道另外几位为什么没完成。这里让编辑直接写清楚 claim，不套用旧书流转的公式。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -c &quot;from desk import *; print(evidence(load_brief(&#x27;launch.json&#x27;)))&quot;</code></pre></figure><table><tbody><tr><th>选题</th><th>A 可以写什么</th><th>不能由材料推出</th></tr><tr><td>社区换书会</td><td>带走 61 本</td><td>来了 61 人</td></tr><tr><td>剪辑工具试用</td><td>18 位完成任务</td><td>其余人都放弃了产品</td></tr></tbody></table><p>两份简报的外部字段可以不同。工具统一返回 brief 和 facts，写稿时引用 facts 中的原句，文末再根据 source_a、source_b 补充来源名称。课程只使用虚构材料，换成实际项目时还要保存可回查的原始凭证。</p><div class="verify"><b>验收标准</b>把 taken 临时改为 87，确认程序拒绝分稿。切回产品试用案例，能说明它为什么不需要 item 和 unit。</div><details><summary><small>排查与思考</small>如果一份简报同时给了 claim 和清点数字，会采用哪个？</summary><p>当前代码优先使用 claim。需要同时处理几组数字时，先为每条事实分配独立的来源编号，再扩展校验规则。直接混填很容易把手算结果当作原始记录。</p></details><a class="ref" href="https://github.com/michaelzhong168/deer-flow-harness/blob/main/learn/studio/desk.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照源码 · desk.py ↗</a>
-        <div class="pager"><a href="01-start.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 工作室架构</a><a href="03-skill.html">Agent Loop 与工具 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="index.html#catalog">课程目录</a><a href="index.html#sample">样稿预览</a><a href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/bytedance/deer-flow">架构参考 · DeerFlow ↗</a></footer>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Research Agent 怎么选热点？用 Hacker News、RSS 和时间衰减给候选排序 | AI 自媒体内容工作室</title><meta name="description" content="从一句请求提取关键词，过滤过期内容、去掉重复链接，读懂相关性、时效和讨论分。"><meta property="og:type" content="article"><meta property="og:title" content="Research Agent 怎么选热点？用 Hacker News、RSS 和时间衰减给候选排序 | AI 自媒体内容工作室"><meta property="og:description" content="从一句请求提取关键词，过滤过期内容、去掉重复链接，读懂相关性、时效和讨论分。"><meta property="og:site_name" content="基于 LangGraph 与 LangChain 开发 AI 自媒体内容工作室"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="track.js" defer></script></head>
+<body data-chapter="2"><header><div class="container bar"><a aria-label="工作室首页" class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">AI 工作室</a><span class="barline"></span><a class="series" href="index.html">LangGraph × LangChain</a><nav><a class="learn-link" href="index.html#catalog">课程目录</a><a class="learn-link" href="index.html#sample">交付预览</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 课程目录</a><h4>调研与编排</h4><a  href="01-start.html"><small>01</small>七个 Agent 的分工</a><a aria-current="page" href="02-brief.html"><small>02</small>Research 热点调研</a><a  href="03-skill.html"><small>03</small>Planner 与 Agent Loop</a><a  href="04-delegate.html"><small>04</small>StateGraph 并行分稿</a><h4>内容制作</h4><a  href="05-checks.html"><small>05</small>Writer 图文创作</a><a  href="06-artifacts.html"><small>06</small>Video 分镜与字幕</a><a  href="07-quality.html"><small>07</small>Designer 封面设计</a><a  href="08-model.html"><small>08</small>Publisher 平台文案</a><h4>审核与交付</h4><a  href="09-review.html"><small>09</small>Reviewer 事实核查</a><a  href="10-checkpoint.html"><small>10</small>SQLite 检查点</a><a  href="11-approve.html"><small>11</small>interrupt 与退修</a><a  href="12-live.html"><small>12</small>模型接入与评测</a></aside><article>
+        <div class="crumb"><a href="index.html">AI 自媒体内容工作室</a>　/　02　/　检索与排名</div>
+        <h1>Research Agent 怎么选热点？用 Hacker News、RSS 和时间衰减给候选排序</h1><p class="lead">一条刚发出的消息只有几条评论，另一条旧消息还在被转发。把它们交给模型挑选之前，先问一句，所谓“最近一周”到底依据哪一个时间？</p>
+        <div class="resources"><a class="download" href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/studio">项目源码 ↗</a><a href="index.html#sample">交付预览</a></div><h2>把自然语言变成一组可检查的查询条件</h2><p>下面的命令使用公开检索，不需要模型密钥。项目向 Hacker News 搜索接口提交关键词，同时读取 TechCrunch AI、OpenAI 和 Hugging Face 的订阅源。这里只覆盖这组来源。英文科技词通常更容易命中。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python studio.py start &quot;调研最近一周 AI Agent 领域的热点，选择最值得传播的选题，制作一套自媒体发布素材。&quot; --online</code></pre></figure><figure><figcaption><span>research.py · 20-28</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def parse(request, keyword=None, days=None):
+    match = re.search(r&quot;(\d+)\s*天&quot;, request)
+    span = days if days is not None else (int(match[1]) if match else 1 if &quot;今天&quot; in request else 7)
+    words = re.findall(r&quot;[a-zA-Z][a-zA-Z0-9.+-]*&quot;, request)
+    query = keyword or &quot; &quot;.join(words) or (&quot;AI Agent&quot; if &quot;智能体&quot; in request else
+        re.split(r&quot;领域|的热点|[，。]&quot;, re.sub(r&quot;调研|最近|一周|过去|\d+天|今天&quot;, &quot;&quot;, request))[0].strip())
+    if not query or not 1 &lt;= span &lt;= 30:
+        raise ValueError(&quot;请用 --keyword 指定关键词，--days 限 1 到 30 天&quot;)
+    return query, span</code></pre></figure><p>先看 research.json 里的 query、days 和 captured。解析器识别英文关键词和常见时间表达。遇到中英文混排或难以拆分的选题，可以用下面两个参数覆盖自动结果。时间窗按运行时刻往回推，一天按 86400 秒计算。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python studio.py start --online --keyword &quot;AI Agent&quot; --days 7</code></pre></figure><h2>为什么评论最多的帖子也可能排在后面</h2><p>先把发布时刻落在窗口之外的条目移走。对 URL 去掉片段和常见追踪参数，再按相同地址保留分数较高的一条。最后只留前十二条。这个步骤能合并同一链接的转发，无法判断两个网站是否转载了同一篇报道。</p><figure><figcaption><span>research.py · 78-102</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def rank(rows, query, now, days):
+    pool = {}
+    terms = set(query.lower().split())
+    for r in rows:
+        age = (now - r[&quot;time&quot;]) / 86400
+        if not 0 &lt;= age &lt;= days or not r[&quot;title&quot;]:
+            continue
+        try:
+            url = canonical(r[&quot;url&quot;])
+        except ValueError:
+            continue
+        title = &quot; &quot;.join(r[&quot;title&quot;].split())[:180]
+        hits = sum(bool(re.search(r&quot;(?&lt;![a-z0-9])&quot;+re.escape(t)+r&quot;s?(?![a-z0-9])&quot;,title.lower()))
+                   if t.isascii() else t in title for t in terms)
+        if not hits or (&quot;ai&quot; in terms and len(terms) &gt; 1 and not any(t in title.lower() for t in terms - {&quot;ai&quot;})):
+            continue
+        fit = 45 * hits / len(terms)
+        fresh = 25 * (1 - age / days)
+        buzz = min(30, 5 * math.log1p(r[&quot;points&quot;] + 2 * r[&quot;comments&quot;]))
+        item = dict(r, title=title, url=url, score=round(fit + fresh + buzz, 2),
+                    parts=[round(x, 2) for x in (fit, fresh, buzz)],
+                    date=datetime.fromtimestamp(r[&quot;time&quot;], timezone.utc).isoformat())
+        if url not in pool or pool[url][&quot;score&quot;] &lt; item[&quot;score&quot;]:
+            pool[url] = item
+    return sorted(pool.values(), key=lambda r: (-r[&quot;score&quot;], r[&quot;url&quot;]))[:12]</code></pre></figure><table><tbody><tr><th>信号</th><th>上限</th><th>设计理由</th></tr><tr><td>关键词命中比例</td><td>45 分</td><td>把主题相关性放在首位</td></tr><tr><td>距离窗口起点的相对新鲜度</td><td>25 分</td><td>越接近检索时刻，分数越高</td></tr><tr><td>积分与评论的对数</td><td>30 分</td><td>评论权重为积分的两倍，避免极端热度压过主题</td></tr></tbody></table><p>回到随包演练。首条模拟数据有 80 积分和 24 条评论，讨论分约为 24.30。两个关键词全中，时效分满分，总分约为 94.30。RSS 没有同一套互动指标，讨论分按零处理，这会让排序偏向社区来源。做行业周报时，可以给官方来源单独保留名额。</p><h2>核对讨论链接，分清线索与证据</h2><p>线上模式按得分选第一条，把第二条列为对照。对于入选的 HN 讨论，程序会尝试查询原始条目，检查索引指向同一链接。接口不可用会显示待核对，链接不一致会中止。两条标题也可能讨论完全不同的事件。</p><figure><figcaption><span>research.py · 156-</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>def crosscheck(rows, problems):
+    &quot;&quot;&quot;复查讨论条目指向，不向候选 URL 自动发请求。&quot;&quot;&quot;
+    for r in rows:
+        r[&quot;checked&quot;] = &quot;仅订阅源元数据，需人工核读原文&quot;
+        if r[&quot;source&quot;] != &quot;HN&quot;:
+            continue
+        item = r[&quot;thread&quot;].split(&quot;=&quot;)[-1]
+        if not item.isdecimal():
+            raise ValueError(&quot;无效讨论 ID&quot;)
+        try:
+            record = json.loads(fetch(f&quot;https://hacker-news.firebaseio.com/v0/item/{item}.json&quot;))
+        except (requests.RequestException, ValueError):
+            r[&quot;checked&quot;] = &quot;讨论接口不可用，需人工核对&quot;
+            problems.append(r[&quot;checked&quot;]+&quot; &quot;+r[&quot;thread&quot;])
+            continue
+        if not record or record.get(&quot;deleted&quot;) or record.get(&quot;dead&quot;):
+            raise ValueError(&quot;候选讨论已经失效，需重新选题&quot;)
+        if canonical(record.get(&quot;url&quot;) or r[&quot;thread&quot;]) != r[&quot;url&quot;]:
+            raise ValueError(&quot;讨论与索引指向不同的原文，请核对来源&quot;)
+        r[&quot;checked&quot;] = &quot;索引与讨论原文链接一致，内容仍需核读&quot;</code></pre></figure><p>这一步得到标题、日期、链接和讨论信号。接下来应打开原文核实具体结论。要拿已经查证的采访材料写深度稿，可复制 newsroom.json，把原句和出处替换为实查记录，再用下一章的 --brief 继续。候选不足两条时会报错，不混入示例。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -m unittest -v test_desk.Checks.test_rank test_desk.Checks.test_no_fallback test_desk.Checks.test_source_mismatch</code></pre></figure><a class="ref" href="https://github.com/HackerNews/API">Hacker News API · 条目字段 ↗</a><div class="verify"><b>验收标准</b>能解释第一名的分数，指出两条记录各自的出处，并从 warnings 和 checked 判断还缺哪一步核实。</div><details><summary><small>排查与思考</small>为什么同一个关键词明天可能排出不同结果？</summary><p>窗口在移动，讨论积分也会变化。复盘时保留当次 research.json，比较 captured、日期、原始互动量和拆分分数。重新搜索并不能重放旧榜单。</p></details><a class="ref" href="https://github.com/michaelzhong168/deer-flow-harness/blob/main/learn/studio/research.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照源码 · research.py ↗</a>
+        <div class="pager"><a href="01-start.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 七个 Agent 的分工</a><a href="03-skill.html">Planner 与 Agent Loop <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="index.html#catalog">课程目录</a><a href="index.html#sample">交付预览</a><a href="studio.zip" download>下载项目 ↓</a><a href="https://github.com/bytedance/deer-flow">架构参考 · DeerFlow ↗</a></footer>
 <dialog aria-label="搜索课程"><div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><input id="q" type="search" aria-label="关键词" placeholder="搜索课程、函数或命令…" autocomplete="off"><button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="hits"></div></dialog></body></html>

@@ -17,8 +17,8 @@ def article(lines, fmt, lab, files):
         if k=='#':
             s+=f'<h2>{fmt(body)}</h2>'
         elif line=='%join':
-            s+='''<section class="lab" aria-label="并行汇合演示"><b>模拟交稿 · 点击两位作者，试试不同顺序</b>
-            <div class="branches"><button data-role="writer">图文作者交稿</button><button data-role="director">分镜导演交稿</button></div>
+            s+='''<section class="lab" aria-label="并行汇合演示"><b>模拟交稿 · 点击三个角色，试试不同顺序</b>
+            <div class="branches"><button data-role="writer">图文作者交稿</button><button data-role="video">导演交稿</button><button data-role="designer">设计师交稿</button></div>
             <output aria-live="polite"></output><button class="reset">重试另一种顺序</button></section>'''
         elif k=='~':
             path,_,rng=body.partition(':')
