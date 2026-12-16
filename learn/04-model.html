@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>不用 API Key，怎样给 DeerFlow 的 Agent-Loop 接入测试模型？ | DeerFlow 从 0 到 1</title><meta name="description" content="在 lab.yaml 注册模型与工具，用本地测试替身观察 AIMessage 和 ToolMessage 怎样接力。"><meta property="og:type" content="article"><meta property="og:title" content="不用 API Key，怎样给 DeerFlow 的 Agent-Loop 接入测试模型？ | DeerFlow 从 0 到 1"><meta property="og:description" content="在 lab.yaml 注册模型与工具，用本地测试替身观察 AIMessage 和 ToolMessage 怎样接力。"><meta property="og:site_name" content="DeerFlow 源码精读"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="learn.js" defer></script></head>
+<body data-chapter="4"><header><div class="container bar"><a class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">源码手记</a><span class="barline"></span><a class="series" href="index.html">DeerFlow Lab</a><nav><a class="learn-link" href="../index.html">源码精读</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 实战课程</a><h4>环境与工具</h4><a  href="01-setup.html"><small>01</small>搭建开发环境</a><a  href="02-metrics.html"><small>02</small>订单统计函数</a><a  href="03-tool.html"><small>03</small>自定义 Python 工具</a><h4>Agent 主循环</h4><a aria-current="page" href="04-model.html"><small>04</small>模型与配置</a><a  href="05-skill.html"><small>05</small>技能与对话</a><a  href="06-events.html"><small>06</small>流式事件与报告</a><h4>接口与测试</h4><a  href="07-api.html"><small>07</small>本地 HTTP 服务</a><a  href="08-tests.html"><small>08</small>自动化测试</a><a  href="09-live.html"><small>09</small>接入真实模型</a></aside><article>
+<div class="crumb"><a href="index.html">从 0 到 1</a>　/　04　/　模型配置</div>
+<h1>不用 API Key，怎样给 DeerFlow 的 Agent-Loop 接入测试模型？</h1><p class="lead">为了让每位读者都能复现实验，我们把「选择哪个工具」写成可预测的脚本。DeerFlow 仍要构建执行图、加载工具、传递参数、取回结果并再次调用模型。如果工具没注册，实验会失败。</p>
+<div class="resources"><a class="download" href="refund-lab.zip" download>下载实验包 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/refund-lab">查看代码 ↗</a><a href="01-setup.html">环境准备</a></div><h2>新建 lab.yaml，把三个名字连起来</h2><figure><figcaption><span>lab.yaml</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>config_version: 63
+models:
+  - name: rehearsal
+    use: rehearsal:RehearsalModel
+    model: local-script
+
+tool_groups:
+  - name: orders
+tools:
+  - name: refund_stats
+    group: orders
+    use: refund_tool:refund_stats
+
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+skills:
+  path: skills
+title:
+  enabled: false
+memory:
+  enabled: false
+summarization:
+  enabled: false</code></pre></figure><p><code>rehearsal:RehearsalModel</code> 对应 rehearsal.py 里的类。工具的 <code>refund_tool:refund_stats</code> 对应 refund_tool.py 里已经装饰过的对象。冒号左侧是可导入的模块，右侧是模块里的属性。工具组 orders 是本实验自定义的分组。</p><p>这里关闭标题、长期记忆和摘要，减少无关调用。LocalSandboxProvider 满足框架的沙箱配置要求。统计工具直接在本机 Python 进程中执行，只读取同目录的样本，不能由此推断它获得了容器隔离。</p><h2>读懂随包提供的 rehearsal.py</h2><figure><figcaption><span>rehearsal.py</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>&quot;&quot;&quot;本地协议测试替身。只模拟一个工具选择决策，不具备语言理解能力。&quot;&quot;&quot;
+import json
+from uuid import uuid4
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, ToolMessage, HumanMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+
+
+class RehearsalModel(BaseChatModel):
+    model: str = &quot;local-script&quot;
+
+    @property
+    def _llm_type(self):
+        return &quot;refund-rehearsal&quot;
+
+    def bind_tools(self, tools, **kwargs):
+        names = {getattr(t, &quot;name&quot;, None) for t in tools}
+        if &quot;refund_stats&quot; not in names:
+            raise RuntimeError(&quot;模型没有绑定 refund_stats，请检查 lab.yaml&quot;)
+        return self
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        last = messages[-1]
+        if isinstance(last, ToolMessage):
+            data = json.loads(last.content)
+            rate = data[&quot;rate&quot;] or &quot;不可计算&quot;
+            reply = AIMessage(content=(
+                f&quot;渠道 {data[&#x27;channel&#x27;]}，已支付 {data[&#x27;paid&#x27;]} 笔，&quot;
+                f&quot;退款 {data[&#x27;refunded&#x27;]} 笔，退款率 {rate}。&quot;
+            ))
+        else:
+            text = str(next(m.content for m in reversed(messages)
+                            if isinstance(m, HumanMessage)))
+            scope = &quot;web&quot; if &quot;线上&quot; in text else &quot;store&quot; if &quot;门店&quot; in text else &quot;all&quot;
+            reply = AIMessage(content=&quot;&quot;, tool_calls=[{
+                &quot;name&quot;: &quot;refund_stats&quot;, &quot;args&quot;: {&quot;channel&quot;: scope},
+                &quot;id&quot;: &quot;call_&quot; + uuid4().hex,
+            }])
+        return ChatResult(generations=[ChatGeneration(message=reply)])</code></pre></figure><p>第一轮，<code>bind_tools</code> 检查工具名，<code>_generate</code> 从提问中匹配「线上」「门店」，没有匹配就选 all。它只生成调用请求，不自己读取订单。第二轮，最后一条消息已经是 ToolMessage，脚本解析其中的 JSON，生成一段回答。</p><p>用文字替换测试一下边界。将「线上」换成「网上」，这段脚本就会回退到 all。它没有语义理解能力，也无法替你评价提示词效果。它适合检查工具协议、参数传递与事件顺序。</p><h2>单独验证配置能被读取</h2><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -c &quot;from deerflow.client import DeerFlowClient; c=DeerFlowClient(config_path=&#x27;lab.yaml&#x27;, thinking_enabled=False); print(c.list_models()[&#x27;models&#x27;][0][&#x27;name&#x27;])&quot;</code></pre></figure><div class="verify"><b>验收标准</b>应打印 rehearsal。这一步只验证配置读取。执行图会延迟到首次对话时创建，下一课会实际触发它。</div><details><summary><small>排查与思考</small>遇到 ImportError 或找不到工具</summary><p>确保当前工作目录里直接包含 rehearsal.py 和 refund_tool.py。执行 <code>python -c &quot;from refund_tool import refund_stats; print(refund_stats.name)&quot;</code>，预期得到 refund_stats。工具名也必须和脚本里的检查一致。</p></details><a class="ref" href="https://github.com/bytedance/deer-flow/blob/v2.2.0/backend/packages/harness/deerflow/models/factory.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照上游源码 · factory.py <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+<div class="pager"><a href="03-tool.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 自定义 Python 工具</a>
+<a href="05-skill.html">技能与对话 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="../index.html">← DeerFlow 源码精读</a><span><a href="https://github.com/bytedance/deer-flow/releases/tag/v2.2.0">DeerFlow v2.2.0 ↗</a>　<a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/refund-lab">实验项目 ↗</a></span></footer>
+<dialog aria-label="搜索课程"><div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><input id="q" type="search" aria-label="关键词" placeholder="搜索章节、命令或代码…" autocomplete="off"><button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="hits"></div></dialog></body></html>

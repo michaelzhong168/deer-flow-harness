@@ -1,6 +1,6 @@
 # DeerFlow 源码精读
 
-[在线阅读](https://michaelzhong168.github.io/deer-flow-harness/) · [DeerFlow 源码快照](https://github.com/bytedance/deer-flow/tree/04f741060e6ede4c6c922c7de610deeb01deee58)
+[源码精读](https://michaelzhong168.github.io/deer-flow-harness/) · [从 0 到 1 开发教程](https://michaelzhong168.github.io/deer-flow-harness/learn/) · [实战项目](learn/refund-lab/) · [DeerFlow 源码快照](https://github.com/bytedance/deer-flow/tree/04f741060e6ede4c6c922c7de610deeb01deee58)
 
 沿着一条提示词读源码。先看 Agent 主循环，再拆解多 Agent 协作、沙箱隔离与文件交付。
 
@@ -47,6 +47,10 @@
   沿着 write_file() 追踪虚拟路径映射、沙箱的延迟获取与释放，再看文件锁能防住哪些并发写入。
 - [15 从 write_file 到 present_files，沙箱里的文件如何交付给用户？](15-delivery.html)
   跟读文件写入、artifacts 状态合并和下载接口，定位文件已生成却没出现在对话里的原因。
+
+## 从 0 到 1 开发教程
+
+在 `authoring/lessons.txt` 编辑九课内容。示例源码位于 `learn/refund-lab`，教程会从这里提取代码并重新生成下载包。执行 `python3 authoring/build.py` 构建两套内容。教程按 v2.2.0 编写，源码精读继续使用原快照。
 
 ## 维护文章
 

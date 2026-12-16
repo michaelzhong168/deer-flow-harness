@@ -1,0 +1,23 @@
+config_version: 63
+models:
+  - name: rehearsal
+    use: rehearsal:RehearsalModel
+    model: local-script
+
+tool_groups:
+  - name: orders
+tools:
+  - name: refund_stats
+    group: orders
+    use: refund_tool:refund_stats
+
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+skills:
+  path: skills
+title:
+  enabled: false
+memory:
+  enabled: false
+summarization:
+  enabled: false

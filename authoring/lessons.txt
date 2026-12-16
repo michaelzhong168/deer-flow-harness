@@ -1,0 +1,147 @@
+@setup|搭建开发环境|从零搭建 DeerFlow 开发环境，为什么只装 Python 后端就能跑 Agent？|用 uv 安装 v2.2.0 的锁定依赖，生成第一份退款报告，认清应用、框架和模型各自负责什么。|环境搭建|backend/pyproject.toml
+这一课的目标很具体。终端输入 `python app.py all --trace`，先看到一次工具调用，再在本地拿到一份退款报告。你会用到真实的 DeerFlow 执行图。模型决策由一段本地脚本模拟，因此核心练习不需要 API Key。
+#先把实验项目和官方源码分开放
+下载本页的实验包并解压，在解压出来的 `refund-lab` 文件夹打开终端。里面应该直接看得到 `app.py` 和 `orders.csv`。请在新的空目录中开展实验，以下命令适用于 macOS、Linux 或 Windows 的 WSL，使用 Bash 或 Zsh。
+>ls app.py orders.csv|git --version|uv --version
+如果系统找不到 uv，先从下方的官方安装说明选择你所用的平台，安装后重新打开终端。DeerFlowClient 把 Agent 执行图直接放在当前 Python 进程里。调用它就能驱动模型和工具，不需要先通过网页向后端发请求。这里使用 Git 拉取官方框架，uv 管理 Python 解释器与依赖。只做嵌入式开发，暂时用不到前端、Nginx 或 Docker。
++https://docs.astral.sh/uv/getting-started/installation/|uv 官方安装说明
+#固定 DeerFlow 版本和 Python 版本
+>git clone --depth 1 --branch v2.2.0 https://github.com/bytedance/deer-flow.git ../deer-flow|uv sync --project ../deer-flow/backend --python 3.12 --frozen --no-dev|source ../deer-flow/backend/.venv/bin/activate|python -c "from deerflow.client import DeerFlowClient; print(DeerFlowClient.__name__)"
+最后一行应该输出 `DeerFlowClient`。这里让 uv 按官方 backend/uv.lock 安装依赖，程序仍在 refund-lab 中执行。以后每次新开终端，只需回到这个目录，再执行一次 source。首次安装需要联网下载较多依赖。
+=路径|你在这里做什么
+=../deer-flow/backend|官方框架与虚拟环境，不需要修改框架
+=./orders.csv、metrics.py|实验订单与统计函数
+=./lab.yaml、rehearsal.py|加载本地脚本模型和自定义工具
+=./app.py、api.py|命令行应用和 HTTP 接口
+#先跑一次完整版本，再拆开重写
+>python app.py all --trace|cat report.md
+你会依次看到 CALL、RESULT、AI 和报告正文。调用 ID 每次不同，核对前两行的 ID 是否相同。报告在当前目录生成，重复成功运行会覆盖这份示例报告。
+!全渠道已支付 7 笔，退款 2 笔，退款率 28.57%。没有 API Key 也应该看到相同的数字。
+下载包是一份完整参考实现。想亲手搭一遍，可以在同级创建 `my-lab`，先复制订单表、测试和模型替身，后续按每课代码框的文件名逐个新建文件。需要运行完整测试时，等到第 8 课把所有文件补齐。也可以直接在 refund-lab 里边读边改。
+>mkdir ../my-lab|cp orders.csv rehearsal.py test_lab.py ../my-lab/|cd ../my-lab
+?报错 No module named deerflow|先执行 `which python`。解释器应位于相邻的 deer-flow/backend/.venv 目录。若激活后仍失败，请确认 uv sync 已完成且两个目录在同一级。
+@metrics|订单统计函数|让 Python 算退款率，怎样避免模型算错分母？|用 9 笔订单 定义指标，处理未支付、重复订单、四舍五入与零分母。|计算逻辑|backend/packages/harness/deerflow/tools/tools.py
+如果线上退款率为 33.33%，门店是 25.00%，全渠道就是 29.17% 吗？在接入 Agent 前，用一张能手算的订单表确定答案。这样工具和模型都接好之后，你才有独立的验收标准。
+#先写下订单口径
+~orders.csv
+这里假定每行代表一笔订单的最终状态。paid 表示已付款且未退款，refunded 表示付款后退款，unpaid 表示尚未付款。退款单也进入分母。真实系统若提供的是状态变更流水，需要先按业务规则还原订单最终状态。
+=渠道|退款数 ÷ 已支付数
+=web 线上|1 ÷ 3 = 33.33%
+=store 门店|1 ÷ 4 = 25.00%
+=all 全渠道|2 ÷ 7 = 28.57%
+两个渠道的订单数不同，直接平均百分比会给两个渠道相同的权重。把分子和分母先各自相加，再做一次除法，就能按实际订单数计算。
+#新建 metrics.py，固定输入和返回结构
+~metrics.py
+顺着循环读三处。先校验整张表的订单号，再筛选渠道，最后按状态累计。即使查询 web，store 里出现重复号也会触发错误。这是本实验对输入表的完整性要求。按渠道容错会是另一种设计。
+当没有支付订单时，rate 返回 None。已有付款但没有退款时，结果是 0.00%。这两种状态对业务的意义不同，后面的报告也要保留区别。
+#用单元测试锁定分母
+>python metrics.py|python -m unittest -v test_lab.Stats
+!7 项统计测试通过。脚本依次输出 all、web、store 三组结果，全渠道为 28.57%。
+动手改一次。临时将 A04 从 unpaid 改为 paid，运行 metrics.py。线上比例会降到 25.00%，全渠道也变成 25.00%。还原 A04 后再跑测试。这一步可以发现代码里写死的数字。
+?出现重复订单错误怎么办？|查看异常中的行号，检查它和前面哪一行共用了 order_id。不要直接删掉其中一行，先弄清输入究竟是订单表还是事件流水。
+@tool|自定义 Python 工具|一行 @tool 做了什么？把统计函数注册成 DeerFlow 工具|用 Literal 约束工具参数，检查 JSON Schema，再用 invoke() 单独验证返回值。|工具开发|backend/packages/harness/deerflow/tools/tools.py
+原始函数可以接收 path 和 channel。若直接把这两个参数都交给模型，模型就得自己猜文件位置。这个业务只需要选择查询范围，所以对外工具只保留 channel，数据文件由程序指定。
+#新建 refund_tool.py，定义最小调用接口
+~refund_tool.py
+`@tool` 让 LangChain 根据类型标注和文档字符串生成可供模型使用的工具描述。函数名决定工具名，docstring 解释三个值的语义，Literal 把允许值限制在 all、web 和 store。
+业务层返回字典，工具层把字典编码成 JSON 文本。后面处理 ToolMessage 时就能恢复出数值字段，无需从「退款了两笔」这类自然语言中提取数字。
+#先绕开 Agent，直接调用工具
+>python refund_tool.py|python -m unittest -v test_lab.Integration.test_tool
+!第一行能看到 channel 的枚举值。第二行的 JSON 含 web、3、1 和 33.33%。工具测试应通过。
+#故意传入错误参数，确认限制生效
+>python -c "from refund_tool import refund_stats; refund_stats.invoke({'channel':'mobile'})"
+这条命令预期失败。你应该看到参数校验异常，其中列出允许的三个值。对比在 calculate 内部手写的检查，前者在工具入口拦截无效参数，后者保护直接调用统计函数的代码。
+?工具函数已经通过测试，为什么模型还看不到它？|invoke 证明工具对象可以独立执行。DeerFlow 还需要通过配置找到它。下一课把模块名和变量名写进 tools 列表，再从模型收到的工具清单核实绑定结果。
+@model|模型与配置|不用 API Key，怎样给 DeerFlow 的 Agent-Loop 接入测试模型？|在 lab.yaml 注册模型与工具，用本地测试替身观察 AIMessage 和 ToolMessage 怎样接力。|模型配置|backend/packages/harness/deerflow/models/factory.py
+为了让每位读者都能复现实验，我们把「选择哪个工具」写成可预测的脚本。DeerFlow 仍要构建执行图、加载工具、传递参数、取回结果并再次调用模型。如果工具没注册，实验会失败。
+#新建 lab.yaml，把三个名字连起来
+~lab.yaml
+`rehearsal:RehearsalModel` 对应 rehearsal.py 里的类。工具的 `refund_tool:refund_stats` 对应 refund_tool.py 里已经装饰过的对象。冒号左侧是可导入的模块，右侧是模块里的属性。工具组 orders 是本实验自定义的分组。
+这里关闭标题、长期记忆和摘要，减少无关调用。LocalSandboxProvider 满足框架的沙箱配置要求。统计工具直接在本机 Python 进程中执行，只读取同目录的样本，不能由此推断它获得了容器隔离。
+#读懂随包提供的 rehearsal.py
+~rehearsal.py
+第一轮，`bind_tools` 检查工具名，`_generate` 从提问中匹配「线上」「门店」，没有匹配就选 all。它只生成调用请求，不自己读取订单。第二轮，最后一条消息已经是 ToolMessage，脚本解析其中的 JSON，生成一段回答。
+用文字替换测试一下边界。将「线上」换成「网上」，这段脚本就会回退到 all。它没有语义理解能力，也无法替你评价提示词效果。它适合检查工具协议、参数传递与事件顺序。
+#单独验证配置能被读取
+>python -c "from deerflow.client import DeerFlowClient; c=DeerFlowClient(config_path='lab.yaml', thinking_enabled=False); print(c.list_models()['models'][0]['name'])"
+!应打印 rehearsal。这一步只验证配置读取。执行图会延迟到首次对话时创建，下一课会实际触发它。
+?遇到 ImportError 或找不到工具|确保当前工作目录里直接包含 rehearsal.py 和 refund_tool.py。执行 `python -c "from refund_tool import refund_stats; print(refund_stats.name)"`，预期得到 refund_stats。工具名也必须和脚本里的检查一致。
+@skill|技能与对话|SKILL.md 和 @tool 怎么配合？用 DeerFlowClient 发起第一次对话|编写一个可显式激活的 Skill，区分技能被发现、进入上下文和工具真的执行。|技能开发|backend/packages/harness/deerflow/agents/middlewares/skill_activation_middleware.py
+工具负责计算，Skill 负责说明什么时候调用工具、如何解释返回值。比如「未付款订单是否计入分母」已经由 Python 保证，技能只需要告诉模型如何向读者解释这个口径。
+#创建技能目录，写入 SKILL.md
+>mkdir -p skills/public/refund-report
+~skills/public/refund-report/SKILL.md
+文件开头的 name 用作斜杠命令名，description 用于描述用途。lab.yaml 里的 skills.path 指向 skills。这里的 public 属于当前教学项目的技能目录，不会把文件上传到互联网。
+#新建 app.py，先写客户端部分
+~app.py:1-24
+这段代码把本地状态放到实验目录，并将可用技能限制为 refund-report。请先保留默认的 live=False。这里还没用到第 9 课的模型配置。
+#新建 inspect_lab.py，用 chat() 拿到最后一段文字
+~inspect_lab.py
+>python inspect_lab.py
+!依次看到模型 rehearsal、技能 refund-report 和门店结果。已支付 4 笔，退款 1 笔，退款率 25.00%。
+`list_skills()` 只证明目录扫描找到了技能。斜杠命令要求本次对话激活它。要确认本次实际加载的技能，还要检查事件里的 skill_usage。即使脚本返回了正确数字，这也不能说明真实模型会理解并遵循所有指令。
+?为什么第二次 chat() 不记得上次提问？|这个实验每次都传完整问题。v2.2.0 的嵌入式客户端如需多轮状态，创建客户端时要提供 checkpointer，并给各轮传同一个 thread_id。只复用 ID 不会自动保存对话。
+@events|流式事件与报告|从 stream() 到 Markdown，怎样证明报告数字来自工具调用？|用调用 ID 匹配模型请求和工具结果，核对技能激活与结束事件，再把结构化数据写入文件。|结果交付|backend/packages/harness/deerflow/client.py
+如果模型说「退款率 28.57%」，你怎么证明它读过这份订单表？在客户端里保留调用和结果的对应关系，就可以检查这次统计究竟查了哪个渠道、数据来自哪次执行。
+#在 app.py 末尾追加 query()
+~app.py:27-60
+先区分外层事件类型和内层消息角色。`values` 携带状态快照，若把每份快照里的历史都追加一遍，容易重复显示。这里关注 messages-tuple，并单独记录 end。
+=事件中的字段|验收用途
+=additional_kwargs.skill_usage|检查本次是否激活 refund-report
+=tool_calls[].id 和 args|记住调用编号及请求渠道
+=tool_call_id 和 content|配对返回的 JSON，核对渠道和计数
+=end|确认本次事件流已结束
+本实验限定恰好一次统计调用。收到两个不同的调用 ID，即便两个结果相同也会拒绝输出。真实业务如果允许对比两个渠道，需要把这条约束改成按渠道核对。
+#接着追加 Markdown 模板和命令行入口
+~app.py:63-84
+报告直接引用配对过的工具结果。模型的回答只在 trace 模式下打印，方便对照。程序写的是本地 report.md，和 Web 工作台里的 present_files 展示机制是两条不同的交付路径。
+#切换渠道，观察是哪几个字段发生了变化
+>python app.py web --trace|python app.py store --trace|python app.py all --trace|cat report.md
+!同一轮 CALL 和 RESULT 的 ID 应相同。三次运行分别得到 33.33%、25.00%、28.57%。最终 report.md 保存最后一次全渠道结果。
+?脚本中又调用 calculate() 是不是重复计算？|这次复算用来发现错渠道或返回值被改写。两处使用同一个函数，无法发现共同的公式错误。第 2 课的手算样本和第 8 课的固定预期才是独立检查。
+@api|本地 HTTP 服务|用 FastAPI 把 DeerFlow Agent 封装成一个可调用的 HTTP 接口|把渠道变成受约束的查询参数，通过本机浏览器和 curl 检查 200 与 422 两条路径。|接口开发|backend/packages/harness/deerflow/client.py
+命令行已经能生成报告。假如前端只需要画一张退款率图表，把 Markdown 传给它再解析一遍会很麻烦。直接复用 query()，就能返回相同来源的结构化数据。
+#新建 api.py，明确接口的输入和输出
+~api.py
+FastAPI 用 Literal 校验 channel。参数有效时，调用 query() 运行本地脚本模式的 Agent。每个请求只返回汇总数据，不写 report.md，避免两个请求同时覆盖同一份文件。这是我们自己的教学接口，不要求启动 DeerFlow Gateway。
+#只在本机启动服务
+>python -m uvicorn api:api --host 127.0.0.1 --port 8010
+保留这个终端。浏览器打开 http://127.0.0.1:8010/docs，展开 GET /refunds，点击 Try it out，选择 web 后执行。也可以在另一个终端直接调用。
+>curl -i 'http://127.0.0.1:8010/refunds?channel=web'|curl -i 'http://127.0.0.1:8010/refunds?channel=mobile'
+!第一次返回 200 和 web 的统计 JSON。第二次返回 422，参数被框架拒绝。回到服务终端按 Ctrl+C 停止。
+#一次请求和一个应用进程有什么区别？
+为便于观察，示例每次创建客户端并使用相同配置，适合单人串行实验。生产接入前要重新设计身份验证、文件访问、并发控制和超时策略。这里没有公网访问控制，请保持监听 127.0.0.1。
+?端口已被占用|把启动命令中的 8010 改为 8011，同时更新浏览器和 curl 中的端口。若服务返回 500，在启动窗口查看工具或配置错误，先用命令行重现相同渠道的请求。
+@tests|自动化测试|怎样给 Agent 写回归测试？从 CSV 边界到工具调用和 HTTP 响应|运行 10 个测试，故意制造一次分母错误，判断问题出在计算、工具绑定还是对外接口。|回归测试|backend/packages/harness/deerflow/client.py
+今天的报告正确，明天改了一个过滤条件，数字会不会悄悄改变？把可手算的订单表固定成测试样本，就能在接入模型前定位这类问题。
+#先读独立的统计测试
+~test_lab.py:1-36
+零分母、零退款和重复订单是三种情形。样本通过临时目录创建，不改变 orders.csv。注意第一项测试直接写出预期数字。若用同一个 calculate() 同时生成实际值和预期值，错误公式也能通过。
+#再看集成测试如何跨过三层接口
+~test_lab.py:37-
+>python -m unittest -v test_lab
+!预期 Ran 10 tests 和 OK。HTTP 测试使用进程内 TestClient，不用额外启动服务。锁定版本可能打印关于 httpx 的弃用提醒。
+#制造一个能解释的失败
+只修改练习副本。临时把 metrics.py 中的 `if status != "unpaid":` 改成 `if status == "paid":`，再运行下面的测试。现在退款单不进入计数，全渠道会变成已支付 5 笔、退款 0 笔。这能直接暴露状态分类错误。
+>python -m unittest -v test_lab.Stats.test_total
+还原后重跑全部测试。如果统计测试全绿、工具测试失败，检查装饰器和参数。如果工具测试通过而 Agent 失败，检查技能、配置与事件配对。只有 HTTP 失败，再看路由与参数校验。
+?脚本模型测试通过意味着可以上线吗？|测试覆盖的是固定数据、真实 DeerFlow 执行图和模拟的模型决策。自然语言理解、多轮追问、服务限流和线上并发都需要另测。下一课提供兼容接口的接入方法。
+@live|接入真实模型|用真实模型替换脚本，如何验收 Tool Calling 没有退化？|配置 Chat Completions 兼容端点，保留工具和验收逻辑，分清模型回答正确与调用过程正确。|可选扩展|config.example.yaml
+这一步可选。核心工程已经可以在本地运行。若你有支持工具调用的 Chat Completions 兼容服务，可以只切换模型配置，再拿同一份订单表核对输出。调用外部服务可能收费，也会发送提示词、技能信息和统计结果，请继续使用虚构数据。
+#先复制配置，保留离线对照组
+~live.example.yaml
+>cp live.example.yaml live.yaml
+若在 my-lab 从头练习，请先把上方内容保存为 live.example.yaml。配置中的 use 选择 LangChain 的兼容客户端，model 是服务实际接受的模型标识，base_url 应填服务提供的 API 根地址。这里显式使用 Chat Completions 路径。
+#设置环境变量，先跑基线再切换
+将前两行的示例值换成自己的服务信息。下面通过 getpass 在终端隐藏输入密钥，避免把真实值写入脚本。配置文件只保留变量引用。不要将 live.yaml、.env 或运行日志提交到公开仓库。
+>export LAB_BASE_URL='https://your-provider.example/v1'|export LAB_MODEL='your-model-id'|export LAB_API_KEY="$(python -c 'import getpass; print(getpass.getpass("API key: "))')"|python app.py web --trace|python app.py web --live --trace|unset LAB_API_KEY
+!线上渠道的调用参数应为 web，返回已支付 3 笔、退款 1 笔，报告为 33.33%。模型措辞可以变化。教程用本机模拟端点验证了 HTTP 协议，未调用付费模型。
+#先查事件，再考虑调整提示词
+=现象|优先排查
+=401 或 403|密钥是否生效、模型访问权限是否匹配
+=404 或路由错误|API 根路径是否缺少或重复了版本路径
+=只有 AI 文本，没有 CALL|服务是否支持工具调用、是否加载了指定工具
+=CALL 没有对应 RESULT|参数校验、工具异常和服务的调用 ID 格式
+=多次统计调用导致验收失败|先查模型为什么重试，保留本实验的单次调用限制
+最后留一个扩展任务。给工具增加按月份筛选的参数，先在 CSV 里添加月份列，再修改表头校验、筛选条件和测试。最后才改技能说明。用跨月零订单、同渠道多月份和非法月份各写一个测试，就能把这套方法迁移到新的指标。
+?哪些部分可以直接复用？|把 metrics.py 换成库存、工单或其他业务函数时，可以沿用配置、工具事件配对和接口测试的思路。真实场景应重新定义数据权限、输入约束和验收标准。

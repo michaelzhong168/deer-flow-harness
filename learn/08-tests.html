@@ -1,0 +1,67 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>怎样给 Agent 写回归测试？从 CSV 边界到工具调用和 HTTP 响应 | DeerFlow 从 0 到 1</title><meta name="description" content="运行 10 个测试，故意制造一次分母错误，判断问题出在计算、工具绑定还是对外接口。"><meta property="og:type" content="article"><meta property="og:title" content="怎样给 Agent 写回归测试？从 CSV 边界到工具调用和 HTTP 响应 | DeerFlow 从 0 到 1"><meta property="og:description" content="运行 10 个测试，故意制造一次分母错误，判断问题出在计算、工具绑定还是对外接口。"><meta property="og:site_name" content="DeerFlow 源码精读"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="learn.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="learn.js" defer></script></head>
+<body data-chapter="8"><header><div class="container bar"><a class="brand" href="index.html"><img src="../mark.svg" width="32" height="36" alt="">源码手记</a><span class="barline"></span><a class="series" href="index.html">DeerFlow Lab</a><nav><a class="learn-link" href="../index.html">源码精读</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 实战课程</a><h4>环境与工具</h4><a  href="01-setup.html"><small>01</small>搭建开发环境</a><a  href="02-metrics.html"><small>02</small>订单统计函数</a><a  href="03-tool.html"><small>03</small>自定义 Python 工具</a><h4>Agent 主循环</h4><a  href="04-model.html"><small>04</small>模型与配置</a><a  href="05-skill.html"><small>05</small>技能与对话</a><a  href="06-events.html"><small>06</small>流式事件与报告</a><h4>接口与测试</h4><a  href="07-api.html"><small>07</small>本地 HTTP 服务</a><a aria-current="page" href="08-tests.html"><small>08</small>自动化测试</a><a  href="09-live.html"><small>09</small>接入真实模型</a></aside><article>
+<div class="crumb"><a href="index.html">从 0 到 1</a>　/　08　/　回归测试</div>
+<h1>怎样给 Agent 写回归测试？从 CSV 边界到工具调用和 HTTP 响应</h1><p class="lead">今天的报告正确，明天改了一个过滤条件，数字会不会悄悄改变？把可手算的订单表固定成测试样本，就能在接入模型前定位这类问题。</p>
+<div class="resources"><a class="download" href="refund-lab.zip" download>下载实验包 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/refund-lab">查看代码 ↗</a><a href="01-setup.html">环境准备</a></div><h2>先读独立的统计测试</h2><figure><figcaption><span>test_lab.py · 1-36</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>import tempfile
+import unittest
+from pathlib import Path
+from metrics import calculate
+
+
+class Stats(unittest.TestCase):
+    def sample(self, body):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / &quot;data.csv&quot;
+            path.write_text(&quot;order_id,channel,status\n&quot; + body, encoding=&quot;utf-8&quot;)
+            return calculate(path)
+
+    def test_total(self):
+        self.assertEqual(calculate(), dict(channel=&quot;all&quot;, paid=7, refunded=2, rate=&quot;28.57%&quot;))
+
+    def test_web(self):
+        self.assertEqual(calculate(channel=&quot;web&quot;)[&quot;rate&quot;], &quot;33.33%&quot;)
+
+    def test_store(self):
+        self.assertEqual(calculate(channel=&quot;store&quot;)[&quot;rate&quot;], &quot;25.00%&quot;)
+
+    def test_empty_denominator(self):
+        self.assertIsNone(self.sample(&quot;01,web,unpaid\n&quot;)[&quot;rate&quot;])
+
+    def test_no_refunds(self):
+        self.assertEqual(self.sample(&quot;01,web,paid\n&quot;)[&quot;rate&quot;], &quot;0.00%&quot;)
+
+    def test_duplicate(self):
+        with self.assertRaisesRegex(ValueError, &quot;重复&quot;):
+            self.sample(&quot;01,web,paid\n01,store,refunded\n&quot;)
+
+    def test_bad_status(self):
+        with self.assertRaisesRegex(ValueError, &quot;无效&quot;):
+            self.sample(&quot;01,web,lost\n&quot;)</code></pre></figure><p>零分母、零退款和重复订单是三种情形。样本通过临时目录创建，不改变 orders.csv。注意第一项测试直接写出预期数字。若用同一个 calculate() 同时生成实际值和预期值，错误公式也能通过。</p><h2>再看集成测试如何跨过三层接口</h2><figure><figcaption><span>test_lab.py · 37-</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>
+class Integration(unittest.TestCase):
+    def test_tool(self):
+        import json
+        from refund_tool import refund_stats
+        self.assertEqual(json.loads(refund_stats.invoke({&quot;channel&quot;: &quot;web&quot;})),
+                         calculate(channel=&quot;web&quot;))
+
+    def test_agent(self):
+        from app import client, query, markdown
+        bot = client()
+        for channel in (&quot;web&quot;, &quot;store&quot;, &quot;all&quot;):
+            with self.subTest(channel=channel):
+                data = query(bot, channel)
+                self.assertIn(calculate(channel=channel)[&quot;rate&quot;], markdown(data))
+
+    def test_http(self):
+        from fastapi.testclient import TestClient
+        from api import api
+        with TestClient(api) as http:
+            self.assertEqual(http.get(&quot;/refunds?channel=web&quot;).json(), calculate(channel=&quot;web&quot;))
+            self.assertEqual(http.get(&quot;/refunds?channel=bad&quot;).status_code, 422)
+
+
+if __name__ == &quot;__main__&quot;:
+    unittest.main()</code></pre></figure><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -m unittest -v test_lab</code></pre></figure><div class="verify"><b>验收标准</b>预期 Ran 10 tests 和 OK。HTTP 测试使用进程内 TestClient，不用额外启动服务。锁定版本可能打印关于 httpx 的弃用提醒。</div><h2>制造一个能解释的失败</h2><p>只修改练习副本。临时把 metrics.py 中的 <code>if status != &quot;unpaid&quot;:</code> 改成 <code>if status == &quot;paid&quot;:</code>，再运行下面的测试。现在退款单不进入计数，全渠道会变成已支付 5 笔、退款 0 笔。这能直接暴露状态分类错误。</p><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python -m unittest -v test_lab.Stats.test_total</code></pre></figure><p>还原后重跑全部测试。如果统计测试全绿、工具测试失败，检查装饰器和参数。如果工具测试通过而 Agent 失败，检查技能、配置与事件配对。只有 HTTP 失败，再看路由与参数校验。</p><details><summary><small>排查与思考</small>脚本模型测试通过意味着可以上线吗？</summary><p>测试覆盖的是固定数据、真实 DeerFlow 执行图和模拟的模型决策。自然语言理解、多轮追问、服务限流和线上并发都需要另测。下一课提供兼容接口的接入方法。</p></details><a class="ref" href="https://github.com/bytedance/deer-flow/blob/v2.2.0/backend/packages/harness/deerflow/client.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照上游源码 · client.py <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+<div class="pager"><a href="07-api.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 本地 HTTP 服务</a>
+<a href="09-live.html">接入真实模型 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="../index.html">← DeerFlow 源码精读</a><span><a href="https://github.com/bytedance/deer-flow/releases/tag/v2.2.0">DeerFlow v2.2.0 ↗</a>　<a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/learn/refund-lab">实验项目 ↗</a></span></footer>
+<dialog aria-label="搜索课程"><div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><input id="q" type="search" aria-label="关键词" placeholder="搜索章节、命令或代码…" autocomplete="off"><button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="hits"></div></dialog></body></html>
