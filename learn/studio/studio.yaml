@@ -1,0 +1,25 @@
+config_version: 63
+models:
+  - name: newsroom
+    use: scripted:NewsroomModel
+    model: local-script
+tool_groups:
+  - name: file:read
+  - name: file:write
+tools:
+  - name: read_file
+    group: file:read
+    use: deerflow.sandbox.tools:read_file_tool
+  - name: write_file
+    group: file:write
+    use: deerflow.sandbox.tools:write_file_tool
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+skills:
+  path: skills
+title:
+  enabled: false
+memory:
+  enabled: false
+summarization:
+  enabled: false

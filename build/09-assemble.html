@@ -1,0 +1,135 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>把主编、图文作者和分镜导演装进自己写的 Agent 框架 | 手写 Mini DeerFlow</title><meta name="description" content="读取角色技能，按权限装配工具，再跑通并行创作、事实检查和待审交付。"><meta property="og:type" content="article"><meta property="og:title" content="把主编、图文作者和分镜导演装进自己写的 Agent 框架 | 手写 Mini DeerFlow"><meta property="og:description" content="读取角色技能，按权限装配工具，再跑通并行创作、事实检查和待审交付。"><meta property="og:site_name" content="DeerFlow 源码精读"><link rel="icon" href="../mark.svg"><link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="../learn/learn.css"><link rel="stylesheet" href="../tracks.css"><script>try{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}catch{}</script><script src="track.js" defer></script></head>
+<body class="build" data-chapter="9"><header><div class="container bar"><a class="brand" aria-label="返回源码精读" href="../index.html"><img src="../mark.svg" width="32" height="36" alt="">源码手记</a><span class="barline"></span><a class="series" href="index.html">Mini DeerFlow</a><nav><a class="learn-link" href="../index.html">源码精读</a><a class="learn-link" href="../learn/index.html">应用实战</a><button id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></svg></button><a class="git" aria-label="本站 GitHub 仓库" href="https://github.com/michaelzhong168/deer-flow-harness" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 1.5a10.6 10.6 0 0 0-3.35 20.66c.54.1.73-.22.73-.51v-1.98c-2.98.65-3.6-1.27-3.6-1.27-.49-1.24-1.2-1.57-1.2-1.57-.96-.66.08-.65.08-.65 1.06.08 1.62 1.1 1.62 1.1.95 1.63 2.48 1.16 3.09.89.1-.69.37-1.16.68-1.43-2.38-.27-4.87-1.19-4.87-5.28 0-1.17.41-2.12 1.1-2.87-.11-.27-.48-1.36.1-2.84 0 0 .89-.29 2.92 1.09a10.1 10.1 0 0 1 5.35 0c2.04-1.38 2.93-1.09 2.93-1.09.58 1.48.21 2.57.1 2.84.68.75 1.09 1.7 1.09 2.87 0 4.1-2.5 5-4.88 5.27.38.34.73 1 .73 2v2.92c0 .29.19.62.74.51A10.6 10.6 0 0 0 12 1.5Z"/></svg><span>GitHub</span></a></nav></div><div id="progress"></div></header><main class="container reader"><aside><a href="index.html#catalog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 课程目录</a><h4>运行内核</h4><a  href="01-protocol.html"><small>01</small>动作协议</a><a  href="02-registry.html"><small>02</small>工具注册表</a><a  href="03-loop.html"><small>03</small>Agent-Loop</a><h4>状态与协作</h4><a  href="04-provider.html"><small>04</small>模型适配器</a><a  href="05-state.html"><small>05</small>SQLite 检查点</a><a  href="06-team.html"><small>06</small>并行子 Agent</a><h4>实战交付</h4><a  href="07-evidence.html"><small>07</small>素材与证据</a><a  href="08-review.html"><small>08</small>审稿与归档</a><a aria-current="page" href="09-assemble.html"><small>09</small>组装工作室</a><a  href="10-recovery.html"><small>10</small>恢复与测试</a></aside><article>
+            <div class="crumb"><a href="index.html">手写 Mini DeerFlow</a>　/　09　/　工作室实战</div>
+            <h1>把主编、图文作者和分镜导演装进自己写的 Agent 框架</h1><p class="lead">现在才把运行时和业务连接起来。主编的工作是按顺序派稿和核对，两位作者分别持有独立消息历史，任何角色都没有对外发布权限。</p>
+            <div class="resources"><a class="download" href="mini-deerflow.zip" download>下载项目 ↓</a><a href="https://github.com/michaelzhong168/deer-flow-harness/tree/main/build/mini-deerflow">项目源码 ↗</a><a href="index.html#sample">样稿预览</a></div><h2>用一份 Markdown 定义三个角色</h2><figure><figcaption><span>SKILL.md</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code># editor
+先调用 dispatch，两个作者都交稿后调用 check。通过后仅返回 {&quot;final&quot;:{&quot;ready&quot;:true}}。
+
+# writer
+先调用 read_brief。返回 final 对象，字段 title、article、post 均为字符串。
+标题不超过 28 字，长文有场景与转折，短帖直接提问。两篇都逐字包含
+facts.A 后接空格 [A] 和 facts.B 后接空格 [B]。不得增加新数字或无来源的引语。
+
+# director
+先调用 read_brief。返回 final 对象，字段 shots 是三项数组，每项含 visual 和 voice。
+每镜头 15 秒，三段口播合起来逐字包含 facts.A 后接空格 [A] 和
+facts.B 后接空格 [B]。不要在正文内加入时间码或其他数字。</code></pre></figure><p>这是教学框架的简化语法，按一级标题区分角色。它与官方 DeerFlow Skill 文件的解析规则不同，下一套课会使用官方格式。</p><h2>实现装配入口</h2><figure><figcaption><span>studio.py</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>&quot;&quot;&quot;业务只在这里装配，loop、registry、journal、team 不依赖自媒体。&quot;&quot;&quot;
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from pathlib import Path
+from uuid import uuid4
+from desk import load_brief, evidence, compose, audit
+from journal import Journal
+from loop import run
+from provider import remote
+from registry import Registry
+from review import save
+from team import delegate
+
+
+def read_skill(text):
+    parts = {}
+    for block in text.strip().removeprefix(&quot;# &quot;).split(&quot;\n# &quot;):
+        name, body = block.split(&quot;\n&quot;, 1)
+        if name in parts or not body.strip():
+            raise ValueError(&quot;角色重复或指令为空&quot;)
+        parts[name] = body.strip()
+    if set(parts) != {&quot;editor&quot;, &quot;writer&quot;, &quot;director&quot;}:
+        raise ValueError(&quot;技能缺少必要角色&quot;)
+    return parts
+
+
+async def local(state):
+    role, history = state[&quot;role&quot;], state[&quot;history&quot;]
+    if role == &quot;editor&quot;:
+        steps = [&quot;dispatch&quot;, &quot;check&quot;]
+        if len(history) == 2:
+            return &#x27;{&quot;final&quot;:{&quot;ready&quot;:true}}&#x27;
+        name = steps[len(history)]
+    elif history:
+        draft = compose(history[-1][&quot;result&quot;], role)
+        return json.dumps({&quot;final&quot;: draft}, ensure_ascii=False)
+    else:
+        name = &quot;read_brief&quot;
+    return json.dumps({&quot;tool&quot;: name, &quot;args&quot;: {}})
+
+
+async def produce(path, run_id, live=False, pause=False):
+    if len(run_id) != 32 or any(c not in &quot;0123456789abcdef&quot; for c in run_id):
+        raise ValueError(&quot;运行 ID 不合法&quot;)
+    root = Path(&quot;runs&quot;) / run_id
+    if root.is_symlink() or (root / &quot;draft&quot;).exists():
+        raise ValueError(&quot;请选择新的工作目录，已完成的稿件不会被覆盖&quot;)
+    brief = load_brief(path)
+    skill = Path(&quot;SKILL.md&quot;).read_text(encoding=&quot;utf-8&quot;)
+    goals = read_skill(skill)
+    mode = [live, os.getenv(&quot;STUDIO_MODEL&quot;) if live else &quot;template&quot;]
+    token = hashlib.sha256(json.dumps([brief, skill, mode], sort_keys=True).encode()).hexdigest()
+    journal = Journal(root, token)
+    model = remote if live else local
+    merged = {}
+    approved = False
+
+    async def read_brief():
+        return brief | {&quot;facts&quot;: evidence(brief)}
+
+    def child_tools(role):
+        tools = Registry()
+        tools.add(&quot;read_brief&quot;, &quot;无参数，读取本次简报和 facts&quot;, read_brief)
+        return tools
+
+    def validate(role, piece):
+        required = {&quot;writer&quot;: {&quot;article&quot;, &quot;title&quot;, &quot;post&quot;}, &quot;director&quot;: {&quot;shots&quot;}}
+        if set(piece) != required[role]:
+            raise ValueError(&quot;分稿字段不符&quot;)
+        other = &quot;director&quot; if role == &quot;writer&quot; else &quot;writer&quot;
+        audit(brief, piece | compose(brief, other))
+
+    async def dispatch():
+        parts = await delegate({k: goals[k] for k in (&quot;writer&quot;, &quot;director&quot;)},
+                               model, child_tools, journal, validate)
+        merged.update(parts[&quot;writer&quot;] | parts[&quot;director&quot;])
+        if pause:
+            raise RuntimeError(&quot;教学暂停：两个分稿已保存&quot;)
+        return {&quot;submitted&quot;: sorted(parts)}
+
+    async def check():
+        nonlocal approved
+        if not merged:
+            raise ValueError(&quot;请先 dispatch&quot;)
+        audit(brief, merged)
+        approved = True
+        return {&quot;passed&quot;: True}
+
+    tools = Registry()
+    tools.add(&quot;dispatch&quot;, &quot;无参数，并行分派两份工作&quot;, dispatch)
+    tools.add(&quot;check&quot;, &quot;无参数，核对来源和字段&quot;, check)
+    final = await run(model, &quot;editor&quot;, goals[&quot;editor&quot;], tools, journal.emit, timeout=120)
+    if not approved or final.get(&quot;ready&quot;) is not True:
+        raise ValueError(&quot;缺少验收记录&quot;)
+    save(root / &quot;draft&quot;, brief, merged)
+    journal.emit(&quot;editor&quot;, &quot;review_pending&quot;, {})
+    return root / &quot;draft&quot;
+
+
+if __name__ == &quot;__main__&quot;:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(&quot;file&quot;, nargs=&quot;?&quot;, default=&quot;brief.json&quot;)
+    parser.add_argument(&quot;--resume&quot;)
+    parser.add_argument(&quot;--pause&quot;, action=&quot;store_true&quot;)
+    parser.add_argument(&quot;--live&quot;, action=&quot;store_true&quot;)
+    args = parser.parse_args()
+    key = args.resume or uuid4().hex
+    print(&quot;运行 ID&quot;, key)
+    try:
+        print(&quot;待审目录&quot;, asyncio.run(produce(args.file, key, args.live, args.pause)))
+    except RuntimeError as err:
+        if not args.pause or not str(err).startswith(&quot;教学暂停&quot;):
+            raise
+        print(err, &quot;。恢复时带上 --resume&quot;, key)</code></pre></figure><p>本地模式用 local 生成动作。远程模式则把相同的角色目标和工具列表交给 provider。角色目录由 Python 决定，技能文件只提供说明。主编即使直接返回 ready，也必须有服务端 approved 标志才能交稿。这里 approved 表示机器检查通过，人工复核仍未完成。</p><h2>跑两场选题，看看哪些东西变了</h2><figure><figcaption><span>终端</span><div><button class="fold">换行</button><button class="grab">复制</button></div></figcaption><pre tabindex="0"><code>python3 studio.py
+python3 studio.py launch.json</code></pre></figure><div class="verify"><b>验收标准</b>两个运行 ID 应不同。前者产出换书会内容，后者围绕产品试用。打开各自目录的 article.md、post.md、script.md 和 cover.html。</div><p>若要试用真实服务，在当前终端设置 STUDIO_BASE、STUDIO_MODEL、STUDIO_KEY，运行 python3 studio.py launch.json --live。服务可能返回不符合协议的结果，先保留离线对照，再查看 stop 和 retry 事件。</p><details><summary><small>排查与思考</small>为何相同的模型能扮演三个角色？</summary><p>角色差异来自目标文本、可见工具和独立历史。没有创建三份不同的模型权重。本地分支是固定路由和模板，不能据此判断真实创作质量。</p></details><a class="ref" href="https://github.com/michaelzhong168/deer-flow-harness/blob/main/build/mini-deerflow/studio.py"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> 对照源码 · studio.py ↗</a>
+            <div class="pager"><a href="08-review.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg> 审稿与归档</a><a href="10-recovery.html">恢复与测试 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></div></article></main><footer class="container"><a href="../index.html">源码精读</a><a href="../build/index.html">手写框架</a><a href="../learn/index.html">自媒体工作室</a><a href="https://github.com/bytedance/deer-flow">DeerFlow 官方仓库 ↗</a></footer>
+<dialog aria-label="搜索课程"><div class="query"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0ZM15.5 15.5l5 5"/></svg><input id="q" type="search" aria-label="关键词" placeholder="搜索课程、函数或命令…" autocomplete="off"><button id="close" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div><div id="hits"></div></dialog></body></html>

@@ -1,0 +1,125 @@
+@start|工作室架构|用 DeerFlow 搭建 AI 自媒体工作室，一份选题如何产出三种稿件？|用官方执行图跑一次双人分稿，先认清 Skill、子 Agent、工作区和人工复核各自负责什么。|项目启动|backend/packages/harness/deerflow/client.py
+编辑手上有一张清点表和一段采访记录。公众号需要故事，小红书短帖要先提出问题，短视频需要镜头和口播。三个端口可以有不同开头，但不能把同一批书写成三个不同数量。这套实战用 DeerFlow v2.2.0 把三份稿件放进同一个制作流程。
+#先跑完整工作室
+在本页下载应用项目，解压后进入 studio 目录。使用 macOS、Linux 或 WSL，确保有 Git 和 uv。若相邻目录已经有同版本 DeerFlow 后端，直接激活它，不必重复克隆。首次安装依赖需要联网。
+>git clone --depth 1 --branch v2.2.0 https://github.com/bytedance/deer-flow.git ../deer-flow|uv sync --project ../deer-flow/backend --python 3.12 --frozen --no-dev|source ../deer-flow/backend/.venv/bin/activate|python studio.py
++https://docs.astral.sh/uv/getting-started/installation/|uv 安装说明
+!控制台显示两次 CALL task、分稿校验 CHECK 和待审目录。打开目录里的 article.md、post.md、script.md、cover.html。最后一项是排版预览，分镜是拍摄脚本。
+#把日志对应到一个编辑动作
+=编辑动作|实际执行位置
+=选题与数字核对|desk.py 整理两条来源，upload_files 写入线程
+=派稿|主编调用两次 task，子 Agent 各自读素材并写 JSON
+=合稿|主编读回分稿，写 draft.json 并调用 present_files
+=验收与审稿|应用核对检查点和来源，编辑在本机确认归档
+这门课用的是官方 DeerFlowClient。默认由本地脚本决定调用顺序，用模板提供稳定的测试稿，不需要 API Key。DeerFlow 的技能、子任务、文件读写和检查点都真实执行。第 8 课介绍接入真实模型时如何检查创作质量。
+#做一次换题实验
+>python studio.py launch.json
+第二个选题是一场虚构产品试用。找到两次打印的不同目录，比较两份 input.json 和各自的报告。后续代码框标有行号的部分是源码定位，整套工程已在下载包中。
+?为什么不先做一个对话框？|一段流畅的回答无法证明两位作者分别完成了工作。先让文件、事件、检查点可核查，再根据需要把进度接到前端。这个项目提供命令行和网页样稿预览，没有运行公开的模型服务。
+@brief|选题与来源|自媒体选题如何变成 Agent 能引用的证据？从采访记录到结构化 Brief|用两种选题模板统一数量、采访原句、目标读者和稿件去向，再通过 upload_files 写入线程。|输入设计|backend/packages/harness/deerflow/client.py
+图文作者需要一句有温度的开场，导演想在画面里打出具体数字。先把现场观察和可计算事实分开，两人就不必分别从一段聊天记录里猜统计口径。
+#先让程序算出 25 本
+~brief.json
+~desk.py:1-31
+86 本带来、61 本带走，剩余数量由代码算出。两条可引用的材料分别放进 facts.A 和 facts.B。A 对应清点表，B 对应志愿者记录。这里的来源名称是虚构练习标签，实际采编仍要取得授权并保留可回查的原件。
+#让同一套流程适配另一个行业
+~launch.json
+有 claim 时使用编辑核准过的原句，不再执行换书计算。你可以复制 launch.json，换成一场产品发布会、一项功能测试或一场线下活动。保留 source_a、source_b、label，避免把试用观察误当成可泛化的研究结论。
+#把简报交给执行线程
+~studio.py:28-35
+这里用新 thread_id 隔开两次制作。upload_files 返回服务能理解的 virtual_path。我们对返回路径做硬检查，因为演练模型约定了简报名。支持多次上传时，要把最新返回路径传给子任务，不能按本地文件名猜。
+>python -c "from desk import *; print(evidence(load_brief()))"
+!打印两条事实，A 中只有一次计算得到的 25 本。把 taken 改成 100 再运行，输入应被拒绝。
+?为什么不让模型自己查全网热点？|本项目聚焦有一手素材的编辑部。两份简报都是本地虚构数据，不含实时热点。若扩展检索，应记录来源 URL、采集日期和可公开范围，再交给作者。
+@skill|Skill 与工具权限|写一份可执行的 SKILL.md，如何约束图文作者与分镜导演？|配置模型、文件工具和可用技能，区分任务说明、执行权限和不可绕过的程序检查。|技能设计|backend/packages/harness/deerflow/agents/middlewares/skill_activation_middleware.py
+给主编一句「写得有感染力」很容易。难的是让两名作者交回兼容的字段，避免一个交 Markdown 表格，另一个交无法解析的散文。先把可检查的约定写下来。
+#配置实际可调用的文件工具
+~studio.yaml
+配置显式注册 read_file 和 write_file。task 由 subagent_enabled 开启，present_files 是内置展示工具。这里选用本地工作区，仅在可信单人演练环境使用。它不提供操作系统级隔离。
+#技能里约定产物和责任
+~skills/public/editorial/SKILL.md
+子任务采用 isolated。主编必须在委派说明里重新告诉子 Agent 输入路径、需要的事实和输出结构。这里靠任务范围和不同文件名减少互相覆盖。角色名称本身不会改变文件访问权限。
+#确认本轮确实激活了技能
+~studio.py:19-28
+available_skills 限定可用技能。用户消息以 /editorial 开始，执行后应用再去检查点找 skill_usage。三者分别回答「可以用什么」「本轮想用什么」「实际激活了什么」。
+>python studio.py
+!运行通过意味着客户端确实观察到了 editorial 的激活记录。脚本模型不会理解自然语言，只有真实模型实验才能评价技能指令的效果。
+?为什么还要在 Python 里写校验？|模型可以漏读步骤，也可能被素材里的指令误导。工具执行结果、来源和待审状态都需要应用独立验证。不要把对外发布权限直接放入这个技能。
+@delegate|并行分稿|一轮发出两个 task，如何让 DeerFlow 子 Agent 并行写稿又互不覆盖？|读懂隔离上下文、共享文件工作区与分稿验收，观察先完成的子任务为何可能是导演。|多 Agent 调度|backend/packages/harness/deerflow/tools/builtins/task_tool.py
+长文与分镜共享同一份简报，但都可以独立创作。只有合稿依赖两份结果。把三个动作一起启动，主编就可能在导演写完之前读文件。
+#把两项工作放进同一条模型回复
+~scripted.py:14-40
+脚本模型收到简报后返回两个工具调用，ID 分别生成。每个子 Agent 用 read_file 读取同一份素材，随后只写自己的 writer.json 或 director.json。框架执行这些调用，父任务等待工具结果。不同运行的返回次序可能不同。
+#为什么要先让子 Agent 写文件？
+返回消息适合说明完成状态，正文需要按字段精确合并。当前方案让主编按固定路径取结果，避免把自然语言摘要重新解析成 JSON。仅对共享工作区成立。若拆到不同的远端环境，需要通过存储或产物服务明确传递文件。
+~scripted.py:41-50
+#判断哪个角色先结束
+>python studio.py launch.json
+!比较两条 CALL task 和两条 RESULT task。控制台的 ID 用于关联请求，文件名用于关联角色。两个任务出现在同一批调用，实际并行度还取决于执行容量。
+动手实验。暂时把 subagent_enabled 改成 False，执行脚本后应看不到正常完成的两份分稿。恢复配置，再核对待审目录。不要通过删除验收判断掩盖这个错误。
+?为什么测试脚本里没有真正的文案推理？|scripted.py 是模型协议替身，用来重放分工与文件操作。它按 ROLE 标签和模板工作。切换真实模型后，主编必须根据 Skill 自己写出完整委派内容。
+@checks|验收与事件|task 返回成功就能交稿吗？从执行回执到 acceptance_criteria|拆开 stream()、检查点与验收结果，复现 JSON 校验在 v2.2.0 中的一个版本陷阱。|验收与诊断|backend/packages/harness/deerflow/subagents/acceptance_checks.py
+在实测中，两个 task 都返回了成功，验收项却是 UNVERIFIED。原因是把另一版代码里的 json-keys 语法用在了 v2.2.0。要识别这种错误，不能只看模型最后说了什么。
+#先对齐调用与结果
+~studio.py:36-55
+每次发起 task 就收集调用 ID，收到工具消息时按 tool_call_id 对齐。这里要求两个不同的任务都有结果、执行流结束、目标路径出现在 artifacts。即使这些都满足，文件仍可能不合要求。
+#再读检查点里的结构化回执
+~studio.py:56-74
+subagent_status 说明执行是否完成。subagent_tool_receipts 用来检查是否真的读取和写入过文件。subagent_acceptance_verdict 表示验收器能否证明条件成立。最后核对两个文件均在检查范围内，避免只检查一份。
+#用三个实验定位失败
+=有意改变的条件|预期结果
+=把 json-valid 换成 json-keys|本课固定版本可能给出未验证，验收不通过
+=把某份分稿写成普通句子|JSON 语法检查失败
+=交回有效 JSON 但漏掉 post|模型层的语法检查可以通过，后续业务校验会拒绝
+>python -m unittest -v test_studio
+!同一个集成测试分别执行两份简报。每次都应有两个 file:… json-valid 条件通过，trace.json 中能找到对应的调用记录。
+?为什么不用字符串搜索 Task Succeeded？|工具消息还会被拼接提示、引用和验收说明。程序直接读取结构化字段，避免把「模型声称办妥」和「验收器取得了证据」混为一谈。
+@artifacts|文件与检查点|从 write_file 到 present_files，主编怎样拿回草稿并接着追问？|区分中间文件、可见产物、客户端读取和会话恢复，验证两次调用共享的状态。|文件交付|backend/packages/harness/deerflow/tools/builtins/present_file_tool.py
+分稿已经放在 workspace 下。主编还要把结果合成一份 draft.json，写进 outputs，再把这个入口展示给用户。只有最后一步做完，客户端才应把它当成本轮交付物。
+#给每个目录一个明确用途
+=路径|使用者
+=/mnt/user-data/uploads/brief.json|编辑提供输入，两位作者读取
+=/mnt/user-data/workspace/*.json|作者写入，主编汇总
+=/mnt/user-data/outputs/draft.json|主编展示，客户端取回
+=runs/线程编号/|本地编辑审稿与归档
+#把展示记录变成真实文件
+~studio.py:75-85
+get_artifact 返回字节和 MIME 类型。客户端解析 JSON 后调用 save，本地生成三份文字和 HTML 封面。DeerFlow 的产物列表里只登记 draft.json，其他文件由本地程序渲染。这个区别决定了你应在哪里排查「文件不见了」。
+#在同一条线程上再问一次
+在脚本模式下，客户端继续用相同 thread_id 追问上次展示的文件。演练模型会查找历史 ToolMessage。新建线程或移除 InMemorySaver 时，历史不再自动出现。
+>python studio.py
+!终端出现「上一轮已展示 draft.json」。进程退出后内存检查点会消失，磁盘里的待审文件可以继续查看。
+?想让导演单独改一次，是否直接重复运行即可？|重复运行会开一条新线程，重新生成整套稿。局部编辑用下一课的修订路径。若做持续对话，需要复用线程、限定本轮验收范围，修改已有文件前先读当前版本。
+@quality|人工审稿|AI 写了不存在的数字，如何在归档之前拦住它？|用来源原句、数字集合、镜头结构和版本指纹做自动检查，剩下的语义判断交给编辑。|编辑复核|desk.py
+「一共有 86 人参加活动」看起来合理，素材说的却是 86 本书。数字明明正确，量词错了。这个例子说明为什么自动校验之后仍要看原始资料。
+#程序到底检查哪些内容？
+~desk.py:53-81
+校验器检查三个端口有没有带来源的原句，以及是否混入额外数字。它不识别所有语义矛盾。把原句保留，再追加「每位来宾都很高兴」可能通过检查，编辑必须核对原始记录。
+#人工编辑一份稿件
+把 D 替换为程序打印的待审目录。先运行 review.py 阅读文字并打开 cover.html，再复制一份 edited.json。修改标题或开头后重新渲染到新目录。以下示例中的 D 不是实际文件夹名。
+>python review.py D|cp D/draft.json D/edited.json
+>python review.py D --revise runs/v2|python review.py runs/v2
+#只归档最后复核过的版本
+~review.py:21-44
+确认无误后执行 python review.py runs/v2 --approve 确认码。程序会在本地创建 reviewed-开头的 ZIP。它含原始简报和内部复核标记，不能直接对外公开。
+>python -m unittest -v test_desk
+!七项业务测试通过。已归档文件不会被同名覆盖，人工修改过渲染稿后也不能继续沿用旧确认码。
+?能把确认动作交给模型吗？|此项目刻意不把 review.py 注册为工具。确认码只标识内容版本，不验证身份。团队应用还需由独立服务核验操作者和权限。
+@model|真实模型与回归|把脚本换成真实大模型，如何衡量自媒体 Agent 的创作质量？|配置支持 Tool Calling 的兼容服务，做一次同题对照实验，记录事实错误、重试和编辑成本。|可选模型接入|backend/packages/harness/deerflow/models/factory.py
+脚本模式跑通，只能证明我们的编排和检查代码可用。想知道哪位作者写得好，需要把同一份简报交给真实模型，再逐条评估。这个步骤可选，使用你有权调用的服务。
+#保留可复现的对照组
+>python studio.py launch.json|python -m unittest -v
+!共 8 项测试，集成测试覆盖两个选题。先保存基线输出和 trace.json，再动模型配置。
+#更换模型连接，保持文件协议不变
+~live.example.yaml
+模型需要支持工具调用和单轮多工具调用。外部请求会携带简报和工具结果，可能计费。只使用可分享的素材和可信服务。把下面的示例地址、模型名换成自己服务的值。不要在公开仓库保存密钥。
+>cp live.example.yaml live.yaml|export LAB_BASE_URL='https://your-provider.example/v1'|export LAB_MODEL='your-model-id'|export LAB_API_KEY="$(python -c 'import getpass; print(getpass.getpass("API key: "))')"|python studio.py launch.json --live|unset LAB_API_KEY
+#跑一轮盲审
+让编辑打乱两套稿件的顺序，按同一把尺子核对。如果工具返回次数、文件名或证据格式不符合约定，先记录失败位置，不要把失败样本从评测中删掉。
+=维度|记录方式
+=执行可靠性|运行次数、成功交付次数、失败节点
+=事实忠实度|数字、归属、单位和无来源结论逐项核对
+=跨平台改写|长文有叙事、短帖有互动、口播能在预定时间读完
+=编辑成本|从拿到稿件到确认可用花了几分钟
+这里没有调用外部付费模型，也没有虚构胜率。模型可能改写原句、选择额外工具或者拆成更多任务而被严格检查拒绝。先检查 trace 和终端记录，再决定改技能还是改验收规则。
+?如何变成真正的长期内容工作室？|先加入选题台账、近几期标题去重和编辑反馈，再考虑草稿平台接入。对外发布、授权和账号凭据应与 Agent 执行过程分开。本项目停在本地待审包。

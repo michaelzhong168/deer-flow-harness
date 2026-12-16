@@ -34,7 +34,7 @@ for i,v in enumerate(raw,1):
 def head(title,desc,n=0):
  share='article' if n else 'website'
  return f'''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{e(title)}</title><meta name="description" content="{e(desc)}"><meta property="og:type" content="{share}"><meta property="og:title" content="{e(title)}"><meta property="og:description" content="{e(desc)}"><meta property="og:site_name" content="DeerFlow 源码精读"><link rel="icon" href="mark.svg"><link rel="stylesheet" href="style.css"><script>try{{document.documentElement.dataset.theme=localStorage.dfTheme||'light'}}catch{{}}</script><script src="read.js" defer></script></head>
-<body data-chapter="{n}"><header><div class="container bar"><a class="brand" href="index.html"><img src="mark.svg" width="32" height="36" alt="">源码手记</a><span class="barline"></span><a class="series" href="index.html">DeerFlow</a><nav><a class="learn-link" href="learn/index.html">开发教程</a><button id="search">{icon('search')}<span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题">{icon('moon')}{icon('sun')}</button><a class="git" aria-label="本站 GitHub 仓库" href="{repo}" target="_blank" rel="noopener">{icon('git')}<span>GitHub</span></a></nav></div><div id="progress"></div></header>'''
+<body data-chapter="{n}"><header><div class="container bar"><a class="brand" href="index.html"><img src="mark.svg" width="32" height="36" alt="">源码手记</a><span class="barline"></span><a class="series" href="index.html">DeerFlow</a><nav><a class="learn-link" href="build/index.html">手写框架</a><a class="learn-link" href="learn/index.html">应用实战</a><button id="search">{icon('search')}<span>搜索章节</span><kbd>/</kbd></button><button id="theme" aria-label="切换明暗主题">{icon('moon')}{icon('sun')}</button><a class="git" aria-label="本站 GitHub 仓库" href="{repo}" target="_blank" rel="noopener">{icon('git')}<span>GitHub</span></a></nav></div><div id="progress"></div></header>'''
 def foot():
  return f'''<footer class="container"><span>DeerFlow 源码精读 · 非官方学习笔记 · 订单数据为示例</span><span><a href="{base}/tree/{sha}">源码 {sha[:7]}</a>　<a href="DEERFLOW-LICENSE.txt">MIT 许可</a>　<a href="https://namiai.tech/deepseek-harness/">参考系列 · DeepSeek Harness（DSH）↗</a></span></footer>
 <dialog aria-label="搜索章节"><div class="query">{icon('search')}<input id="q" type="search" aria-label="关键词" placeholder="搜索标题、函数或关键词…" autocomplete="off"><button id="close" aria-label="关闭">{icon('x')}</button></div><div id="hits"></div></dialog></body></html>'''
@@ -110,9 +110,15 @@ for i,c in enumerate(ch):
  (out/c['url']).write_text(s)
 index=[dict(no=c['no'],url=c['url'],title=c['title'],desc=c['desc'],words=topics[c['g']]+' '+group[c['g']]+' '+short[i]+' '+' '.join(c['lines'])) for i,c in enumerate(ch)]
 (out/'read.js').write_text('const book='+json.dumps(index,ensure_ascii=False)+';\n'+Path('app.js').read_text())
-(out/'README.md').write_text(f'''# DeerFlow 源码精读
+(out/'README.md').write_text(f'''# DeerFlow · 框架开发与 AI 自媒体内容工作室
 
-[源码精读](https://michaelzhong168.github.io/deer-flow-harness/) · [从 0 到 1 开发教程](https://michaelzhong168.github.io/deer-flow-harness/learn/) · [实战项目](learn/refund-lab/) · [DeerFlow 源码快照]({base}/tree/{sha})
+[源码精读](https://michaelzhong168.github.io/deer-flow-harness/) · [从零手写 Mini DeerFlow](https://michaelzhong168.github.io/deer-flow-harness/build/) · [AI 自媒体内容工作室](https://michaelzhong168.github.io/deer-flow-harness/learn/)
+
+同一选题，两套实现。用 [Python 标准库实现自己的 Agent 框架](build/mini-deerflow/)，或用 [官方 DeerFlow v2.2.0 完成双人分稿、检查点取证和人工归档](learn/studio/)。两套都提供离线脚本模式和可选模型连接，不对外发布。
+
+## 源码精读
+
+[DeerFlow 源码快照]({base}/tree/{sha})
 
 {intro}
 
@@ -128,7 +134,7 @@ with (out/'README.md').open('a') as readme:
  readme.write('''
 ## 从 0 到 1 开发教程
 
-在 `authoring/lessons.txt` 编辑九课内容。示例源码位于 `learn/refund-lab`，教程会从这里提取代码并重新生成下载包。执行 `python3 authoring/build.py` 构建两套内容。教程按 v2.2.0 编写，源码精读继续使用原快照。
+编辑 `authoring/handbook.txt` 或 `authoring/studio.txt`，在仓库根目录运行 `python3 authoring/build.py`。原有练习保留在 learn/basics.html。
 
 ## 维护文章
 
@@ -139,3 +145,6 @@ with (out/'README.md').open('a') as readme:
 
 from course import build_course
 build_course(icon, head, fmt, base, repo)
+
+from tracks import generate
+generate(icon, head, fmt, base, repo)

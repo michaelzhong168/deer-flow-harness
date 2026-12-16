@@ -17,7 +17,7 @@ def code(label, value):
             f'<pre tabindex="0"><code>{escape(value.rstrip())}</code></pre></figure>')
 
 
-def article(lines, fmt):
+def article(lines, fmt, lab=lab, files=files):
     s = ''
     table = False
     for line in lines:
@@ -72,8 +72,8 @@ def build_course(icon, head, fmt, base, repo):
         h=head(title,desc,n).replace('href="mark.svg"','href="../mark.svg"')
         h=h.replace('href="style.css"','href="../style.css"><link rel="stylesheet" href="learn.css"')
         h=h.replace('src="read.js"','src="learn.js"').replace('src="mark.svg"','src="../mark.svg"')
-        h=h.replace('href="learn/index.html">开发教程','href="../index.html">源码精读')
-        return h.replace('class="series" href="index.html">DeerFlow','class="series" href="index.html">DeerFlow Lab')
+        h=h.replace('href="learn/index.html">应用实战','href="index.html">应用实战').replace('href="build/index.html"', 'href="../build/index.html"')
+        return h.replace('class="series" href="index.html">DeerFlow','class="series" href="basics.html">入门练习')
     foot=f'''<footer class="container"><a href="../index.html">← DeerFlow 源码精读</a><span><a href="{release}">DeerFlow v2.2.0 ↗</a>　<a href="{repo}/tree/main/learn/refund-lab">实验项目 ↗</a></span></footer>
 <dialog aria-label="搜索课程"><div class="query">{icon('search')}<input id="q" type="search" aria-label="关键词" placeholder="搜索章节、命令或代码…" autocomplete="off"><button id="close" aria-label="关闭">{icon('x')}</button></div><div id="hits"></div></dialog></body></html>'''
     desc='用 Python 开发一个退款报告 Agent。从读取 CSV 到自定义工具、编写 Skill，再把结果做成 HTTP 接口。'
@@ -81,9 +81,9 @@ def build_course(icon, head, fmt, base, repo):
     parts=['环境与工具','Agent 主循环','接口与测试']
     def row(c):
         return f'''<a class="row" data-g="{c['g']}" href="{c['url']}"><span class="num">{c['no']}</span><div><h4>{c['title']}</h4><p>{c['desc']}</p></div>{icon('go')}</a>'''
-    s=header('DeerFlow 从 0 到 1 开发教程 · 退款报告 Agent',desc,0)+f'''
+    s=header('归档 · DeerFlow API 入门练习',desc,0)+f'''
 <main class="container"><section class="hero"><div class="copy"><a class="over" href="{release}"><i></i> DEERFLOW v2.2.0　/　PYTHON 3.12 {icon('up')}</a>
-<h1><em>DeerFlow</em> 从 0 到 1</h1>
+<h1><em>DeerFlow</em> 入门练习</h1>
 <p>{desc}</p><div class="actions"><a class="primary" id="start" href="{lessons[0]['url']}"><span>开始实战</span>{icon('go')}</a>{download}</div>
 <div class="hint">核心练习使用本地脚本模型，无需 API Key。</div></div>
 <section class="demo" aria-label="订单统计交互示例">
@@ -93,25 +93,25 @@ def build_course(icon, head, fmt, base, repo):
 <div class="seg" aria-label="选择渠道"><button aria-pressed="true" data-scope="all">全渠道</button><button aria-pressed="false" data-scope="web">线上</button><button aria-pressed="false" data-scope="store">门店</button></div>
 </section></section>
 <section id="catalog"><div class="tabs"><h2>实战课程<sup>9</sup></h2><div class="filters"><button data-g="all" aria-pressed="true">全部</button>'''+''.join(f'<button data-g="{k}" aria-pressed="false">{g}</button>' for k,g in enumerate(parts))+'''</div></div>'''+''.join(row(c) for c in lessons)+'</section></main>'+foot
-    (dest/'index.html').write_text(s)
+    (dest/'basics.html').write_text(s)
     idx=[]
     for i,c in enumerate(lessons):
-        menu=f'<a href="index.html#catalog">{icon("back")} 实战课程</a>'
+        menu=f'<a href="basics.html#catalog">{icon("back")} 实战课程</a>'
         for j,a in enumerate(lessons):
             if j%3==0:menu+=f'<h4>{parts[j//3]}</h4>'
             active='aria-current="page"' if i==j else ''
             menu+=f'<a {active} href="{a["url"]}"><small>{a["no"]}</small>{a["short"]}</a>'
         prev,nxt=lessons[i-1],lessons[(i+1)%9]
-        s=header(c['title']+' | DeerFlow 从 0 到 1',c['desc'],i+1)+f'''<main class="container reader"><aside>{menu}</aside><article>
-<div class="crumb"><a href="index.html">从 0 到 1</a>　/　{c['no']}　/　{c['tag']}</div>
+        s=header(c['title']+' | DeerFlow 入门练习',c['desc'],i+1)+f'''<main class="container reader"><aside>{menu}</aside><article>
+<div class="crumb"><a href="basics.html">入门练习</a>　/　{c['no']}　/　{c['tag']}</div>
 <h1>{c['title']}</h1><p class="lead">{fmt(c['lines'][0])}</p>
 <div class="resources">{download}<a href="{repo}/tree/main/learn/refund-lab">查看代码 ↗</a>{'<a href="01-setup.html">环境准备</a>' if i else ''}</div>'''
         body=article(c['lines'][1:],fmt)
         ref=base+'/blob/v2.2.0/'+c['path']
         if i==1:ref=repo+'/blob/main/learn/refund-lab/metrics.py'
         s+=body+f'''<a class="ref" href="{ref}">{icon('code')} {'查看统计函数' if i==1 else '对照上游源码'} · {('metrics.py' if i==1 else Path(c['path']).name)} {icon('up')}</a>
-<div class="pager"><a href="{prev['url'] if i else 'index.html'}">{icon('back')} {prev['short'] if i else '课程首页'}</a>
-<a href="{nxt['url'] if i<8 else 'index.html'}">{nxt['short'] if i<8 else '返回课程'} {icon('go')}</a></div></article></main>'''+foot
+<div class="pager"><a href="{prev['url'] if i else 'basics.html'}">{icon('back')} {prev['short'] if i else '课程首页'}</a>
+<a href="{nxt['url'] if i<8 else 'basics.html'}">{nxt['short'] if i<8 else '返回课程'} {icon('go')}</a></div></article></main>'''+foot
         (dest/c['url']).write_text(s)
         idx.append(dict(no=c['no'],url=c['url'],title=c['title'],desc=c['desc'],words=c['short']+' '+re.sub('<[^>]+>',' ',body)))
     js=Path('app.js').read_text().split("if($('.calc'))")[0].replace('dfLast','labLast')

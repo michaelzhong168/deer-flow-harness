@@ -1,6 +1,12 @@
-# DeerFlow 源码精读
+# DeerFlow · 框架开发与 AI 自媒体内容工作室
 
-[源码精读](https://michaelzhong168.github.io/deer-flow-harness/) · [从 0 到 1 开发教程](https://michaelzhong168.github.io/deer-flow-harness/learn/) · [实战项目](learn/refund-lab/) · [DeerFlow 源码快照](https://github.com/bytedance/deer-flow/tree/04f741060e6ede4c6c922c7de610deeb01deee58)
+[源码精读](https://michaelzhong168.github.io/deer-flow-harness/) · [从零手写 Mini DeerFlow](https://michaelzhong168.github.io/deer-flow-harness/build/) · [AI 自媒体内容工作室](https://michaelzhong168.github.io/deer-flow-harness/learn/)
+
+同一选题，两套实现。用 [Python 标准库实现自己的 Agent 框架](build/mini-deerflow/)，或用 [官方 DeerFlow v2.2.0 完成双人分稿、检查点取证和人工归档](learn/studio/)。两套都提供离线脚本模式和可选模型连接，不对外发布。
+
+## 源码精读
+
+[DeerFlow 源码快照](https://github.com/bytedance/deer-flow/tree/04f741060e6ede4c6c922c7de610deeb01deee58)
 
 沿着一条提示词读源码。先看 Agent 主循环，再拆解多 Agent 协作、沙箱隔离与文件交付。
 
@@ -50,7 +56,7 @@
 
 ## 从 0 到 1 开发教程
 
-在 `authoring/lessons.txt` 编辑九课内容。示例源码位于 `learn/refund-lab`，教程会从这里提取代码并重新生成下载包。执行 `python3 authoring/build.py` 构建两套内容。教程按 v2.2.0 编写，源码精读继续使用原快照。
+编辑 `authoring/handbook.txt` 或 `authoring/studio.txt`，在仓库根目录运行 `python3 authoring/build.py`。原有练习保留在 learn/basics.html。
 
 ## 维护文章
 

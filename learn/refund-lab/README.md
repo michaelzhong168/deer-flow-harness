@@ -1,6 +1,6 @@
-# DeerFlow 从 0 到 1 · 退款报告 Agent
+# DeerFlow 入门练习（归档）
 
-适用 macOS、Linux 和 WSL。需要 Git、uv 和 Python 3.12。安装后使用本地脚本模型，不需要 API Key。订单均为虚构。在线教程见 [九节实战课](https://michaelzhong168.github.io/deer-flow-harness/learn/)。
+适用 macOS、Linux 和 WSL。需要 Git、uv 和 Python 3.12。安装后使用本地脚本模型，不需要 API Key。订单均为虚构。在线教程见 [九节实战课](https://michaelzhong168.github.io/deer-flow-harness/learn/basics.html)。
 
 ## 运行
 

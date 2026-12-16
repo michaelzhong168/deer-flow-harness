@@ -142,3 +142,6 @@ aside a small{flex-shrink:0}
 .learn-link{font-weight:550;font-size:14px;color:var(--accent)}
 @media(max-width:560px){.bar .barline,.bar .series{display:none}.bar .learn-link{font-size:13px}.bar nav{gap:12px}}
 @media(max-width:360px){.bar nav{gap:6px}}
+@media(max-width:830px){.bar .series,.bar .barline{display:none}.bar nav{gap:13px}}
+@media(max-width:480px){.bar .brand{font-size:0;gap:0}.bar .brand img{width:30px}.bar nav{gap:14px}.bar{gap:4px}}
+@media(max-width:370px){.bar nav{gap:8px}.bar .learn-link{font-size:12px}}
