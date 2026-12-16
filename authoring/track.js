@@ -9,13 +9,3 @@ if(!id){
  }
  all('.seg button').forEach((b,i)=>b.onclick=()=>{tab=i;show()});$('#choose').onchange=show;show();
 }
-if($('#next')){
- const states=['主编调用 dispatch，提交两份工作。','两位子 Agent 独立读取同一份简报。','分稿写入 SQLite，主编调用 check。','生成四份待审文件，等待编辑复核。'];
- let step=0;
- function render(){
-  $('#caption').textContent=states[step];$('#step').textContent='0'+(step+1);
-  $('#next').textContent=step===3?'重新演示 ↺':'下一步 →';
-  all('.graph span').forEach((n,i)=>n.classList.toggle('active',i===Math.min(step,2)));
- }
- $('#next').onclick=()=>{step=(step+1)%4;render()};render();
-}

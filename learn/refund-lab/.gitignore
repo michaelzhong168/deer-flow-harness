@@ -1,7 +1,0 @@
-.lab-state/
-__pycache__/
-*.pyc
-.env
-live.yaml
-report.md
-.deer-flow/

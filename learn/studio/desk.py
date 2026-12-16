@@ -1,4 +1,4 @@
-"""两套运行时共用的业务层，输入均为编辑审核过的结构化素材。"""
+"""工作室的业务层，输入均为编辑审核过的结构化素材。"""
 import json
 import re
 from html import escape

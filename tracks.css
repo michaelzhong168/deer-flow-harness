@@ -1,19 +1,7 @@
-body.build{--hot:#7868dc;--accent:#5545bd;--tint:#edeafb}
-[data-theme=dark] body.build{--accent:#b6afff;--tint:#302c48}
 .hero h1{font-size:clamp(31px,3.75vw,50px)}
-.build .hero h1{font-size:clamp(37px,4.8vw,69px)}
 .copy p{width:97%}
-.engine,.poster{width:38%;position:relative;padding:26px;border-radius:12px}
-.engine{background:#22222e;color:#f4f1ff;box-shadow:0 15px 30px #161b3b15}
-.cap,.graph,.poster{display:flex;justify-content:space-between}
-.cap{font:12px var(--mono);color:#c1b9e4}
-.cap span{font-size:11px;color:#bcf2c9}
-.graph{align-items:center;gap:5px;margin:36px 0 25px;font-size:14px}
-.graph i{font-style:normal;color:#958aa8}
-.graph span{padding:8px 11px;border-radius:5px;border:1px solid #585468}
-.graph span.active{background:#b9aeff;color:#211e3b;border-color:transparent}
-.caption{min-height:48px;font-size:14px;color:#ded9ef}
-#next{font-size:14px;color:#c6bdff}
+.poster{width:38%;position:relative;padding:26px;border-radius:12px}
+.poster{display:flex;justify-content:space-between}
 .poster{background:#16463c;color:#ffffeb;flex-direction:column;overflow:hidden;isolation:isolate;gap:24px;transform:rotate(2deg);margin-right:2%}
 .poster:hover{color:white}
 .poster:before,.poster:after{content:'';position:absolute;z-index:-1;right:-8%;top:29%;width:44%;height:80%;background:repeating-linear-gradient(90deg,#f8edc6 0 7px,#cea574 7px 8px);transform:skewY(-28deg);border:7px solid #db6430}
@@ -28,6 +16,6 @@ body.build{--hot:#7868dc;--accent:#5545bd;--tint:#edeafb}
 .sheet h3{font-size:24px;margin-bottom:18px}
 #text{white-space:pre-line;line-height:1.9}
 #sample .hint{text-align:center}
-@media(max-width:1000px){.engine{width:42%;padding:17px}.graph{font-size:12px}.graph span{padding:7px}.actions{gap:12px}.graph{margin:27px 0 15px}}
-@media(max-width:760px){.engine,.poster{width:100%;margin:25px auto 0;transform:none}.hero{padding-top:25px}.graph{justify-content:space-around}.caption{min-height:36px}.sheet{padding:18px}.actions{flex-wrap:wrap}.poster{gap:16px;padding:19px}.copy p{width:100%}.cap{font-size:11px}}
-@media(max-width:420px){.hero h1{font-size:7.4vw}.build .hero h1{font-size:10vw}.actions{font-size:13px;gap:13px}.cap span{font-size:10px}.graph span{padding:5px}.graph{gap:3px}.over{letter-spacing:0}}
+@media(max-width:1000px){.actions{gap:12px}}
+@media(max-width:760px){.poster{width:100%;margin:25px auto 0;transform:none}.hero{padding-top:25px}.sheet{padding:18px}.actions{flex-wrap:wrap}.poster{gap:16px;padding:19px}.copy p{width:100%}}
+@media(max-width:420px){.hero h1{font-size:7.4vw}.actions{font-size:13px;gap:13px}.over{letter-spacing:0}}

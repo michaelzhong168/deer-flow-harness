@@ -29,23 +29,3 @@ if(!id){
  const menu=$('aside'),here=$('aside [aria-current]');
  if(menu.clientHeight)menu.scrollTop=here.getBoundingClientRect().top-menu.getBoundingClientRect().top-menu.clientHeight/2;
 }
-if($('.calc')){
- const sliders=all('.calc input');
- const run=()=>{
- sliders[3].max=sliders[2].value;
- const [tasks,concurrent,total,prev]=sliders.map(el=>Number(el.nextElementSibling.value=el.value));
- const kept=Math.min(tasks,concurrent,Math.max(total-prev,0));
- $('#result').textContent='剩余额度 '+(total-prev)+'　·　保留 '+kept+' 项　·　裁掉 '+(tasks-kept)+' 项';
- };
- sliders.forEach(el=>el.oninput=run);run();
-}
-all('figure').forEach(fig=>{
- const btn=document.createElement('button'),block=fig.querySelector('pre');
- const update=wrapped=>{
-  block.classList.toggle('wrapped',wrapped);
-  btn.textContent=wrapped?'取消换行':'自动换行';
-  btn.setAttribute('aria-pressed',wrapped);
- };
- btn.className='wrap';update(innerWidth<760);
- btn.onclick=()=>update(!block.classList.contains('wrapped'));fig.append(btn);
-});
